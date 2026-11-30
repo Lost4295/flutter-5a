@@ -7,6 +7,7 @@ class Player {
   final int id;
   Offset position;
   Offset velocity;
+  double speedMultiplier = 1.0;
 
   int health;
   int bombCapacity;
@@ -19,7 +20,7 @@ class Player {
     required this.position,
     this.velocity = Offset.zero,
     this.health = GameConstants.defaultPlayerHealth,
-    this.bombCapacity = 3,
+    this.bombCapacity = 1,
     this.explosionRange = GameConstants.defaultExplosionRange,
     this.isAlive = true,
   });

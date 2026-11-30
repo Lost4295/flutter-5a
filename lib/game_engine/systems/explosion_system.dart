@@ -6,7 +6,7 @@ import '../models/bomb.dart';
 import '../models/explosion.dart';
 import '../models/player.dart';
 import '../models/tile_type.dart';
-
+import './bonus_system.dart';
 class ExplosionSystem {
   final List<Explosion> explosions = [];
 
@@ -17,6 +17,7 @@ class ExplosionSystem {
     List<List<TileType>> map,
     List<Player> players,
     double dt,
+    BonusSystem bonusSystem
   ) {
     // Déclenche les nouvelles explosions.
 // Traite aussi les bombes déclenchées en chaîne.
@@ -33,7 +34,7 @@ while (true) {
 
   for (final bomb in pendingBombs) {
     _processedBombIds.add(bomb.id);
-    _createExplosion(bomb, bombs, map, players);
+    _createExplosion(bomb, bombs, map, players, bonusSystem);
   }
 }
 
@@ -58,6 +59,7 @@ while (true) {
     List<Bomb> bombs,
     List<List<TileType>> map,
     List<Player> players,
+    BonusSystem bonusSystem
   ) {
     final tileSize = GameConstants.tileSize;
 
@@ -101,6 +103,7 @@ while (true) {
         // mais bloquent la propagation.
         if (tile == TileType.destructibleWall) {
           map[row][column] = TileType.empty;
+          bonusSystem.trySpawnBonus(row, column);
           _addExplosion(row, column, players);
           break;
         }

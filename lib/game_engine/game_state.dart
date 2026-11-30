@@ -7,6 +7,7 @@ import 'models/tile_type.dart';
 import 'systems/player_system.dart';
 import 'systems/bomb_system.dart';
 import 'systems/explosion_system.dart';
+import 'systems/bonus_system.dart';
 
 class GameState {
   late final List<List<TileType>> map;
@@ -16,6 +17,7 @@ class GameState {
   final PlayerSystem playerSystem = PlayerSystem();
   final BombSystem bombSystem = BombSystem();
   final ExplosionSystem explosionSystem = ExplosionSystem();
+  final BonusSystem bonusSystem = BonusSystem();
 
   double elapsedTime = 0.0;
 
@@ -89,7 +91,11 @@ class GameState {
       map,
       players,
       dt,
+      bonusSystem
     );
+    
+    bonusSystem.collectBonuses(players);
+
     bombSystem.removeExplodedBombs();
   }
 }

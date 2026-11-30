@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/game_constants.dart';
 import '../game_loop.dart';
+import '../models/bonus.dart';
 import '../models/tile_type.dart';
 
 class GamePainter extends CustomPainter {
@@ -51,6 +52,20 @@ class GamePainter extends CustomPainter {
 
   final Paint _fireInnerPaint =
       Paint()..color = const Color(0xFFFFD43B);
+
+  final Paint _rangeBonusPaint =
+      Paint()..color = const Color(0xFFFF6B00);
+
+  final Paint _speedBonusPaint =
+      Paint()..color = const Color(0xFF27AE60);
+
+  final Paint _capacityBonusPaint =
+      Paint()..color = const Color(0xFF3498DB);
+
+  final Paint _bonusBorderPaint = Paint()
+    ..color = Colors.white
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 2;
 
   GamePainter(this.gameLoop) : super(repaint: gameLoop);
 
@@ -108,7 +123,6 @@ class GamePainter extends CustomPainter {
       }
     }
 
-    // Échelle entre les coordonnées du jeu et celles de l'écran.
     final scale = tileSize / GameConstants.tileSize;
 
     // 2. Dessin des explosions.
@@ -148,7 +162,58 @@ class GamePainter extends CustomPainter {
       );
     }
 
-    // 3. Dessin des bombes non encore explosées.
+    // 3. Dessin des bonus.
+    for (final bonus in gameLoop.state.bonusSystem.bonuses) {
+      final center = Offset(
+        bonus.position.dx * scale,
+        bonus.position.dy * scale,
+      );
+
+      final radius = tileSize * 0.3;
+
+      Paint bonusPaint;
+      String symbol;
+
+      switch (bonus.type) {
+        case BonusType.explosionRange:
+          bonusPaint = _rangeBonusPaint;
+          symbol = '🔥';
+          break;
+
+        case BonusType.speed:
+          bonusPaint = _speedBonusPaint;
+          symbol = '⚡';
+          break;
+
+        case BonusType.bombCapacity:
+          bonusPaint = _capacityBonusPaint;
+          symbol = '💣';
+          break;
+      }
+
+      canvas.drawCircle(center, radius, bonusPaint);
+      canvas.drawCircle(center, radius, _bonusBorderPaint);
+
+      final textPainter = TextPainter(
+        text: TextSpan(
+          text: symbol,
+          style: TextStyle(fontSize: tileSize * 0.38),
+        ),
+        textDirection: TextDirection.ltr,
+      );
+
+      textPainter.layout();
+
+      textPainter.paint(
+        canvas,
+        Offset(
+          center.dx - textPainter.width / 2,
+          center.dy - textPainter.height / 2,
+        ),
+      );
+    }
+
+    // 4. Dessin des bombes.
     for (final bomb in gameLoop.state.bombSystem.bombs) {
       if (bomb.hasExploded) continue;
 
@@ -170,7 +235,6 @@ class GamePainter extends CustomPainter {
         _bombHighlightPaint,
       );
 
-      // Petite mèche.
       final fuseStart = Offset(
         center.dx + radius * 0.5,
         center.dy - radius * 0.7,
@@ -184,7 +248,7 @@ class GamePainter extends CustomPainter {
       canvas.drawLine(fuseStart, fuseEnd, _fusePaint);
     }
 
-    // 4. Dessin des joueurs au premier plan.
+    // 5. Dessin des joueurs.
     for (final player in gameLoop.state.players) {
       if (!player.isAlive) continue;
 
