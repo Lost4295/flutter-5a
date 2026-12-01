@@ -56,7 +56,7 @@ class _GameScreenState extends State<GameScreen>
 
   String? _directionForKey(LogicalKeyboardKey key) {
     if (key == LogicalKeyboardKey.arrowUp ||
-        key == LogicalKeyboardKey.keyW) {
+        key == LogicalKeyboardKey.keyZ) {
       return 'up';
     }
 
@@ -66,7 +66,7 @@ class _GameScreenState extends State<GameScreen>
     }
 
     if (key == LogicalKeyboardKey.arrowLeft ||
-        key == LogicalKeyboardKey.keyA) {
+        key == LogicalKeyboardKey.keyQ) {
       return 'left';
     }
 
