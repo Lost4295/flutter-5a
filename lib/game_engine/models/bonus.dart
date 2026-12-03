@@ -4,6 +4,7 @@ enum BonusType {
   explosionRange,
   speed,
   bombCapacity,
+  goldenFlame,
 }
 
 class Bonus {
