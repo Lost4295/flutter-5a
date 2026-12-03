@@ -1,7 +1,5 @@
-
 import 'dart:math';
 import 'dart:ui';
-
 
 import '../../core/constants/game_constants.dart';
 import '../models/bonus.dart';
@@ -18,40 +16,52 @@ class BonusSystem {
   static const double bonusDropChance = 0.30;
 
   // Tente de faire apparaître un bonus sur une case.
-  void trySpawnBonus(int row, int column) {
-    if (_random.nextDouble() > bonusDropChance) return;
+void trySpawnBonus(int row, int column) {
+  final roll = _random.nextDouble();
 
-    final type = BonusType.values[
-      _random.nextInt(BonusType.values.length)
-    ];
-
-    bonuses.add(
-      Bonus(
-        id: _nextBonusId++,
-        type: type,
-        position: _tileCenter(row, column),
-      ),
-    );
+  // 2 % de chance d'obtenir une Flamme d'or.
+  if (roll < 0.02) {
+    bonuses.add(Bonus(
+      id: _nextBonusId++,
+      type: BonusType.goldenFlame,
+      position: _tileCenter(row, column),
+    ));
+    return;
   }
+
+  // 30 % de chance d'obtenir un bonus classique.
+  if (_random.nextDouble() >= bonusDropChance) return;
+
+  final normalTypes = [
+    BonusType.explosionRange,
+    BonusType.speed,
+    BonusType.bombCapacity,
+  ];
+
+  final type = normalTypes[_random.nextInt(normalTypes.length)];
+
+  bonuses.add(Bonus(
+    id: _nextBonusId++,
+    type: type,
+    position: _tileCenter(row, column),
+  ));
+}
 
   // Vérifie si un joueur récupère un bonus.
   void collectBonuses(List<Player> players) {
     for (final player in players) {
       if (!player.isAlive) continue;
 
-      final playerRow =
-          (player.position.dy / GameConstants.tileSize).floor();
-      final playerColumn =
-          (player.position.dx / GameConstants.tileSize).floor();
+      final playerRow = (player.position.dy / GameConstants.tileSize).floor();
+      final playerColumn = (player.position.dx / GameConstants.tileSize)
+          .floor();
 
       final collected = bonuses.where((bonus) {
-        final bonusRow =
-            (bonus.position.dy / GameConstants.tileSize).floor();
-        final bonusColumn =
-            (bonus.position.dx / GameConstants.tileSize).floor();
+        final bonusRow = (bonus.position.dy / GameConstants.tileSize).floor();
+        final bonusColumn = (bonus.position.dx / GameConstants.tileSize)
+            .floor();
 
-        return playerRow == bonusRow &&
-            playerColumn == bonusColumn;
+        return playerRow == bonusRow && playerColumn == bonusColumn;
       }).toList();
 
       for (final bonus in collected) {
@@ -76,6 +86,9 @@ class BonusSystem {
       case BonusType.bombCapacity:
         player.bombCapacity++;
         break;
+      case BonusType.goldenFlame:
+        player.explosionRange = GameConstants.goldenFlameRange;
+        break;
     }
   }
 
@@ -83,9 +96,6 @@ class BonusSystem {
   Offset _tileCenter(int row, int column) {
     final tileSize = GameConstants.tileSize;
 
-    return Offset(
-      (column + 0.5) * tileSize,
-      (row + 0.5) * tileSize,
-    );
+    return Offset((column + 0.5) * tileSize, (row + 0.5) * tileSize);
   }
 }

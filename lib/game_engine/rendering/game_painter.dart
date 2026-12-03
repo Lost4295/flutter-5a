@@ -1,7 +1,7 @@
 
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants/game_constants.dart';
 import '../game_loop.dart';
@@ -61,6 +61,9 @@ class GamePainter extends CustomPainter {
 
   final Paint _capacityBonusPaint =
       Paint()..color = const Color(0xFF3498DB);
+
+  final Paint _goldenFlameBonusPaint =
+      Paint()..color = const Color(0xFFFFD700);
 
   final Paint _bonusBorderPaint = Paint()
     ..color = Colors.white
@@ -188,6 +191,11 @@ class GamePainter extends CustomPainter {
         case BonusType.bombCapacity:
           bonusPaint = _capacityBonusPaint;
           symbol = '💣';
+          break;
+
+        case BonusType.goldenFlame:
+          bonusPaint = _goldenFlameBonusPaint;
+          symbol = '🌟';
           break;
       }
 

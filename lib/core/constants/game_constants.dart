@@ -11,6 +11,7 @@ class GameConstants {
 
   // Dimensions graphiques
   static const double tileSize = 48.0;
+  static const int goldenFlameRange = 15;
 
   // Simulation
   static const double targetUpdateRate = 60.0;
