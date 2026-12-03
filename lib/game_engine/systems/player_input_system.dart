@@ -1,4 +1,3 @@
-
 import 'dart:ui';
 
 import '../../core/constants/game_constants.dart';
@@ -44,8 +43,7 @@ class PlayerInputSystem {
     if (direction == Offset.zero) {
       player.velocity = Offset.zero;
     } else {
-      player.velocity =
-          direction / direction.distance * movementSpeed;
+      player.velocity = direction / direction.distance * movementSpeed * player.speedMultiplier;
     }
   }
 }
