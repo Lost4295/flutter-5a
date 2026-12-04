@@ -49,11 +49,15 @@ class GamePainter extends CustomPainter {
 
   final Paint _capacityBonusPaint = Paint()..color = const Color(0xFF3498DB);
 
-  final Paint _goldenFlameBonusPaint = Paint()..color = const Color.fromARGB(255, 255, 98, 0);
+  final Paint _goldenFlameBonusPaint = Paint()
+    ..color = const Color.fromARGB(255, 255, 98, 0);
 
   final Paint _vestBonusPaint = Paint()..color = const Color(0xFF8E44AD);
 
   final Paint _diseaseBonusPaint = Paint()..color = const Color(0xFF4A412A);
+
+  final Paint _extraLifeBonusPaint = Paint()
+    ..color = const Color.fromARGB(255, 237, 172, 165);
 
   final Paint _bonusBorderPaint = Paint()
     ..color = Colors.white
@@ -185,9 +189,13 @@ class GamePainter extends CustomPainter {
           bonusPaint = _speedBonusPaint;
           symbol = '👟';
           break;
-      case BonusType.disease:
+        case BonusType.disease:
           bonusPaint = _diseaseBonusPaint;
           symbol = '🦠';
+          break;
+        case BonusType.extraLife:
+          bonusPaint = _extraLifeBonusPaint;
+          symbol = '❤️';
           break;
       }
 
@@ -263,6 +271,26 @@ class GamePainter extends CustomPainter {
 
       canvas.drawCircle(playerCenter, radius, _playerPaint);
       canvas.drawCircle(playerCenter, radius, _playerBorderPaint);
+      // Affichage des vies au-dessus du joueur.
+      if (player.health > 0) {
+        final heartsPainter = TextPainter(
+          text: TextSpan(
+            text: '❤️' * player.health,
+            style: TextStyle(fontSize: tileSize * 0.30),
+          ),
+          textDirection: TextDirection.ltr,
+        );
+
+        heartsPainter.layout();
+
+        heartsPainter.paint(
+          canvas,
+          Offset(
+            playerCenter.dx - heartsPainter.width / 2,
+            playerCenter.dy - radius - heartsPainter.height - 4,
+          ),
+        );
+      }
     }
 
     canvas.restore();
