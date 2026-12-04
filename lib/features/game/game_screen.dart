@@ -1,7 +1,10 @@
-
+import 'package:bomberman_multiplayer/core/constants/game_constants.dart';
+import 'package:bomberman_multiplayer/game_engine/models/player.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+
+import 'dart:math';
 
 import '../../game_engine/game_loop.dart';
 import '../../game_engine/game_state.dart';
@@ -24,6 +27,42 @@ class _GameScreenState extends State<GameScreen>
   final FocusNode _focusNode = FocusNode();
 
   Duration _lastElapsed = Duration.zero;
+  final Random _random = Random();
+  double _nextAutomaticBombTime = 0.0;
+
+  void _handleAutomaticBombPlacement() {
+    final players = _gameLoop.state.players;
+
+    if (players.isEmpty) return;
+
+    final player = players.first;
+
+    if (!player.isAlive) return;
+
+    final hasAutomaticBombs = player.diseaseEffect == DiseaseEffect.autoBombs;
+
+    if (hasAutomaticBombs) {
+      if (player.velocity == Offset.zero) return;
+
+      if (_nextAutomaticBombTime <= 0) {
+        _nextAutomaticBombTime = 1.0 + _random.nextDouble() * 15.0;
+      }
+
+      _nextAutomaticBombTime -= GameConstants.fixedDeltaTime;
+
+      if (_nextAutomaticBombTime <= 0) {
+        _gameLoop.state.bombSystem.placeBomb(player);
+
+        // Prochain délai aléatoire entre 1 et 4 secondes.
+        _nextAutomaticBombTime = 1.0 + _random.nextDouble() * 15.0;
+      }
+      if (!hasAutomaticBombs) {
+        _nextAutomaticBombTime = 0.0;
+      }
+
+      return;
+    }
+  }
 
   @override
   void initState() {
@@ -39,34 +78,30 @@ class _GameScreenState extends State<GameScreen>
   }
 
   void _onTick(Duration elapsed) {
-    final frameDelta =
-        (elapsed - _lastElapsed).inMicroseconds / 1000000.0;
+    final frameDelta = (elapsed - _lastElapsed).inMicroseconds / 1000000.0;
 
     _lastElapsed = elapsed;
 
     _gameLoop.advance(frameDelta);
+    _handleAutomaticBombPlacement();
   }
 
   void _handleFocusChange() {
-    if (!_focusNode.hasFocus &&
-        _gameLoop.state.players.isNotEmpty) {
+    if (!_focusNode.hasFocus && _gameLoop.state.players.isNotEmpty) {
       _inputSystem.stop(_gameLoop.state.players.first);
     }
   }
 
   String? _directionForKey(LogicalKeyboardKey key) {
-    if (key == LogicalKeyboardKey.arrowUp ||
-        key == LogicalKeyboardKey.keyW) {
+    if (key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.keyW) {
       return 'up';
     }
 
-    if (key == LogicalKeyboardKey.arrowDown ||
-        key == LogicalKeyboardKey.keyS) {
+    if (key == LogicalKeyboardKey.arrowDown || key == LogicalKeyboardKey.keyS) {
       return 'down';
     }
 
-    if (key == LogicalKeyboardKey.arrowLeft ||
-        key == LogicalKeyboardKey.keyA) {
+    if (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.keyA) {
       return 'left';
     }
 

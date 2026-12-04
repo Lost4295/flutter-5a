@@ -81,6 +81,7 @@ class GameState {
     for (final player in players) {
       playerSystem.update(player, dt, map, bombSystem);
     }
+    playerSystem.checkDiseaseTransmission(players);
 
     // 2. Mise à jour du compte à rebours des bombes.
     bombSystem.update(dt, map);

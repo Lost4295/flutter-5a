@@ -53,6 +53,8 @@ class GamePainter extends CustomPainter {
 
   final Paint _vestBonusPaint = Paint()..color = const Color(0xFF8E44AD);
 
+  final Paint _diseaseBonusPaint = Paint()..color = const Color(0xFF4A412A);
+
   final Paint _bonusBorderPaint = Paint()
     ..color = Colors.white
     ..style = PaintingStyle.stroke
@@ -182,6 +184,10 @@ class GamePainter extends CustomPainter {
         case BonusType.kick:
           bonusPaint = _speedBonusPaint;
           symbol = '👟';
+          break;
+      case BonusType.disease:
+          bonusPaint = _diseaseBonusPaint;
+          symbol = '🦠';
           break;
       }
 

@@ -1,4 +1,3 @@
-
 import 'dart:ui';
 
 import '../../core/constants/game_constants.dart';
@@ -62,25 +61,20 @@ class PlayerSystem {
     final newColumn = (newPosition.dx / tileSize).floor();
     final newRow = (newPosition.dy / tileSize).floor();
 
-    final currentColumn =
-        (player.position.dx / tileSize).floor();
-    final currentRow =
-        (player.position.dy / tileSize).floor();
+    final currentColumn = (player.position.dx / tileSize).floor();
+    final currentRow = (player.position.dy / tileSize).floor();
 
     // Recherche d'une bombe sur la case visée.
     for (final bomb in bombSystem.bombs) {
       if (bomb.hasExploded) continue;
 
-      final bombColumn =
-          (bomb.position.dx / tileSize).floor();
-      final bombRow =
-          (bomb.position.dy / tileSize).floor();
+      final bombColumn = (bomb.position.dx / tileSize).floor();
+      final bombRow = (bomb.position.dy / tileSize).floor();
 
       final enteringBombTile =
           newRow == bombRow &&
           newColumn == bombColumn &&
-          (currentRow != bombRow ||
-              currentColumn != bombColumn);
+          (currentRow != bombRow || currentColumn != bombColumn);
 
       if (!enteringBombTile) continue;
 
@@ -102,10 +96,7 @@ class PlayerSystem {
     return true;
   }
 
-  bool _isBlocked(
-    Offset position,
-    List<List<TileType>> map,
-  ) {
+  bool _isBlocked(Offset position, List<List<TileType>> map) {
     final radius = playerRadius;
     final tileSize = GameConstants.tileSize;
 
@@ -136,5 +127,35 @@ class PlayerSystem {
     }
 
     return false;
+  }
+
+  void checkDiseaseTransmission(List<Player> players) {
+    for (int i = 0; i < players.length; i++) {
+      final playerA = players[i];
+
+      if (!playerA.isAlive || !playerA.hasDisease) continue;
+
+      for (int j = 0; j < players.length; j++) {
+        if (i == j) continue;
+
+        final playerB = players[j];
+
+        if (!playerB.isAlive) continue;
+        if (playerB.hasDisease) continue;
+
+        // Vérification du contact entre les deux joueurs.
+        final distance = (playerA.position - playerB.position).distance;
+
+        if (distance <= playerRadius * 2) {
+          // Transmission de la maladie.
+          playerB.diseaseEffect = playerA.diseaseEffect;
+
+          // Le joueur initial guérit instantanément.
+          playerA.diseaseEffect = null;
+
+          break;
+        }
+      }
+    }
   }
 }

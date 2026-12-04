@@ -7,12 +7,13 @@ enum BonusType {
   goldenFlame,
   vest,
   kick,
+  disease, // Bonus de maladie
 }
 
 class Bonus {
   final int id;
   final BonusType type;
-  final Offset position;
+  Offset position;
 
   Bonus({
     required this.id,
