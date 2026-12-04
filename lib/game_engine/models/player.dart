@@ -18,6 +18,8 @@ class Player {
 
   bool get isInvincible => invincibilityTimer > 0;
 
+  bool hasKick = false;
+
   Player({
     required this.id,
     required this.position,

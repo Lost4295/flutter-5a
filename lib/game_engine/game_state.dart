@@ -79,11 +79,11 @@ class GameState {
 
     // 1. Déplacement des joueurs.
     for (final player in players) {
-      playerSystem.update(player, dt, map);
+      playerSystem.update(player, dt, map, bombSystem);
     }
 
     // 2. Mise à jour du compte à rebours des bombes.
-    bombSystem.update(dt);
+    bombSystem.update(dt, map);
 
     // 3. Calcul des explosions et des dégâts.
     explosionSystem.update(

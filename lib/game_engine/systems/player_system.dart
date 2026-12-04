@@ -1,15 +1,23 @@
+
 import 'dart:ui';
 
 import '../../core/constants/game_constants.dart';
 import '../models/player.dart';
 import '../models/tile_type.dart';
+import 'bomb_system.dart';
 
 class PlayerSystem {
-  // Taille approximative du joueur
   static const double playerRadius = 16.0;
 
-  void update(Player player, double dt, List<List<TileType>> map) {
+  void update(
+    Player player,
+    double dt,
+    List<List<TileType>> map,
+    BombSystem bombSystem,
+  ) {
     if (!player.isAlive) return;
+
+    // Mise à jour de l'invincibilité.
     if (player.invincibilityTimer > 0) {
       player.invincibilityTimer -= dt;
 
@@ -18,32 +26,89 @@ class PlayerSystem {
       }
     }
 
-    // Déplacement horizontal
+    // Déplacement horizontal.
     final horizontalPosition = Offset(
       player.position.dx + player.velocity.dx * dt,
       player.position.dy,
     );
 
-    if (!_isBlocked(horizontalPosition, map)) {
+    if (_tryMove(player, horizontalPosition, map, bombSystem)) {
       player.position = horizontalPosition;
     }
 
-    // Déplacement vertical
+    // Déplacement vertical.
     final verticalPosition = Offset(
       player.position.dx,
       player.position.dy + player.velocity.dy * dt,
     );
 
-    if (!_isBlocked(verticalPosition, map)) {
+    if (_tryMove(player, verticalPosition, map, bombSystem)) {
       player.position = verticalPosition;
     }
   }
 
-  bool _isBlocked(Offset position, List<List<TileType>> map) {
+  bool _tryMove(
+    Player player,
+    Offset newPosition,
+    List<List<TileType>> map,
+    BombSystem bombSystem,
+  ) {
+    if (_isBlocked(newPosition, map)) {
+      return false;
+    }
+
+    final tileSize = GameConstants.tileSize;
+
+    final newColumn = (newPosition.dx / tileSize).floor();
+    final newRow = (newPosition.dy / tileSize).floor();
+
+    final currentColumn =
+        (player.position.dx / tileSize).floor();
+    final currentRow =
+        (player.position.dy / tileSize).floor();
+
+    // Recherche d'une bombe sur la case visée.
+    for (final bomb in bombSystem.bombs) {
+      if (bomb.hasExploded) continue;
+
+      final bombColumn =
+          (bomb.position.dx / tileSize).floor();
+      final bombRow =
+          (bomb.position.dy / tileSize).floor();
+
+      final enteringBombTile =
+          newRow == bombRow &&
+          newColumn == bombColumn &&
+          (currentRow != bombRow ||
+              currentColumn != bombColumn);
+
+      if (!enteringBombTile) continue;
+
+      // Sans Coup de pied, la bombe bloque le joueur.
+      if (!player.hasKick) {
+        return false;
+      }
+
+      // Direction dans laquelle le joueur pousse la bombe.
+      final direction = newPosition - player.position;
+
+      // La bombe commence à rouler.
+      bombSystem.kickBomb(bomb, direction);
+
+      // Le joueur ne traverse pas la bombe.
+      return false;
+    }
+
+    return true;
+  }
+
+  bool _isBlocked(
+    Offset position,
+    List<List<TileType>> map,
+  ) {
     final radius = playerRadius;
     final tileSize = GameConstants.tileSize;
 
-    // Les quatre coins de la hitbox
     final points = [
       Offset(position.dx - radius, position.dy - radius),
       Offset(position.dx + radius, position.dy - radius),

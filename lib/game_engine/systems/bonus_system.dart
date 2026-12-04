@@ -39,6 +39,7 @@ class BonusSystem {
       BonusType.speed,
       BonusType.bombCapacity,
       BonusType.vest,
+      BonusType.kick,
     ];
 
     final type = normalTypes[_random.nextInt(normalTypes.length)];
@@ -92,6 +93,9 @@ class BonusSystem {
         break;
       case BonusType.vest:
         player.invincibilityTimer = GameConstants.vestDuration;
+        break;
+      case BonusType.kick:
+        player.hasKick = true;
         break;
     }
   }

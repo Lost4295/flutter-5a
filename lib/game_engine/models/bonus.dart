@@ -6,6 +6,7 @@ enum BonusType {
   bombCapacity,
   goldenFlame,
   vest,
+  kick,
 }
 
 class Bonus {

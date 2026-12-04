@@ -179,6 +179,10 @@ class GamePainter extends CustomPainter {
           bonusPaint = _vestBonusPaint;
           symbol = '🧥';
           break;
+        case BonusType.kick:
+          bonusPaint = _speedBonusPaint;
+          symbol = '👟';
+          break;
       }
 
       canvas.drawCircle(center, radius, bonusPaint);
