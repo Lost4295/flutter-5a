@@ -92,51 +92,67 @@ class _GameScreenState extends State<GameScreen>
     }
   }
 
-  String? _directionForKey(LogicalKeyboardKey key) {
-    if (key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.keyW) {
-      return 'up';
-    }
 
-    if (key == LogicalKeyboardKey.arrowDown || key == LogicalKeyboardKey.keyS) {
-      return 'down';
-    }
 
-    if (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.keyA) {
-      return 'left';
-    }
+void _handleKeyEvent(KeyEvent event) {
+  final players = _gameLoop.state.players;
 
-    if (key == LogicalKeyboardKey.arrowRight ||
-        key == LogicalKeyboardKey.keyD) {
-      return 'right';
-    }
+  if (players.length < 2) return;
 
-    return null;
+  final player1 = players[0];
+  final player2 = players[1];
+
+  final key = event.logicalKey;
+
+  // JOUEUR 1 : ZQSD + ESPACE
+
+  if (key == LogicalKeyboardKey.space) {
+    if (event is KeyDownEvent) {
+      _gameLoop.state.bombSystem.placeBomb(player1);
+    }
+    return;
   }
 
-  void _handleKeyEvent(KeyEvent event) {
-    if (_gameLoop.state.players.isEmpty) return;
+  String? direction1;
 
-    final player = _gameLoop.state.players.first;
+  if (key == LogicalKeyboardKey.keyZ) direction1 = 'up';
+  if (key == LogicalKeyboardKey.keyS) direction1 = 'down';
+  if (key == LogicalKeyboardKey.keyQ) direction1 = 'left';
+  if (key == LogicalKeyboardKey.keyD) direction1 = 'right';
 
-    // Pose d'une bombe avec la barre Espace.
-    if (event.logicalKey == LogicalKeyboardKey.space) {
-      if (event is KeyDownEvent) {
-        _gameLoop.state.bombSystem.placeBomb(player);
-      }
-      return;
-    }
-
-    // Gestion des déplacements.
-    final direction = _directionForKey(event.logicalKey);
-
-    if (direction == null) return;
-
+  if (direction1 != null) {
     if (event is KeyDownEvent || event is KeyRepeatEvent) {
-      _inputSystem.press(player, direction);
+      _inputSystem.press(player1, direction1);
     } else if (event is KeyUpEvent) {
-      _inputSystem.release(player, direction);
+      _inputSystem.release(player1, direction1);
+    }
+    return;
+  }
+
+  // JOUEUR 2 : FLÈCHES + ENTRÉE
+
+  if (key == LogicalKeyboardKey.enter) {
+    if (event is KeyDownEvent) {
+      _gameLoop.state.bombSystem.placeBomb(player2);
+    }
+    return;
+  }
+
+  String? direction2;
+
+  if (key == LogicalKeyboardKey.arrowUp) direction2 = 'up';
+  if (key == LogicalKeyboardKey.arrowDown) direction2 = 'down';
+  if (key == LogicalKeyboardKey.arrowLeft) direction2 = 'left';
+  if (key == LogicalKeyboardKey.arrowRight) direction2 = 'right';
+
+  if (direction2 != null) {
+    if (event is KeyDownEvent || event is KeyRepeatEvent) {
+      _inputSystem.press(player2, direction2);
+    } else if (event is KeyUpEvent) {
+      _inputSystem.release(player2, direction2);
     }
   }
+}
 
   @override
   void dispose() {

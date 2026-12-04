@@ -13,6 +13,7 @@ class PlayerSystem {
     double dt,
     List<List<TileType>> map,
     BombSystem bombSystem,
+    List<Player> players,
   ) {
     if (!player.isAlive) return;
 
@@ -31,7 +32,8 @@ class PlayerSystem {
       player.position.dy,
     );
 
-    if (_tryMove(player, horizontalPosition, map, bombSystem)) {
+    if (_tryMove(player, horizontalPosition, map, bombSystem) &&
+        !_collidesWithAnotherPlayer(player, horizontalPosition, players)) {
       player.position = horizontalPosition;
     }
 
@@ -41,7 +43,8 @@ class PlayerSystem {
       player.position.dy + player.velocity.dy * dt,
     );
 
-    if (_tryMove(player, verticalPosition, map, bombSystem)) {
+    if (_tryMove(player, verticalPosition, map, bombSystem) &&
+        !_collidesWithAnotherPlayer(player, verticalPosition, players)) {
       player.position = verticalPosition;
     }
   }
@@ -129,33 +132,22 @@ class PlayerSystem {
     return false;
   }
 
-  void checkDiseaseTransmission(List<Player> players) {
-    for (int i = 0; i < players.length; i++) {
-      final playerA = players[i];
 
-      if (!playerA.isAlive || !playerA.hasDisease) continue;
+  bool _collidesWithAnotherPlayer(
+    Player player,
+    Offset position,
+    List<Player> players,
+  ) {
+    for (final other in players) {
+      if (other.id == player.id || !other.isAlive) continue;
 
-      for (int j = 0; j < players.length; j++) {
-        if (i == j) continue;
+      final distance = (position - other.position).distance;
 
-        final playerB = players[j];
-
-        if (!playerB.isAlive) continue;
-        if (playerB.hasDisease) continue;
-
-        // Vérification du contact entre les deux joueurs.
-        final distance = (playerA.position - playerB.position).distance;
-
-        if (distance <= playerRadius * 2) {
-          // Transmission de la maladie.
-          playerB.diseaseEffect = playerA.diseaseEffect;
-
-          // Le joueur initial guérit instantanément.
-          playerA.diseaseEffect = null;
-
-          break;
-        }
+      if (distance < playerRadius * 2) {
+        return true;
       }
     }
+
+    return false;
   }
 }
