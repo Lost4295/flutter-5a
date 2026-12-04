@@ -20,32 +20,33 @@ class BonusSystem {
   final roll = _random.nextDouble();
 
     // 2 % de chance d'obtenir une Flamme d'or.
-  if (roll < 0.02) {
-    bonuses.add(Bonus(
-      id: _nextBonusId++,
-      type: BonusType.goldenFlame,
-      position: _tileCenter(row, column),
-    ));
-    return;
+    if (roll < GameConstants.flameDropChance) {
+      bonuses.add(
+        Bonus(
+          id: _nextBonusId++,
+          type: BonusType.goldenFlame,
+          position: _tileCenter(row, column),
+        ),
+      );
+      return;
+    }
+
+    // 30 % de chance d'obtenir un bonus classique.
+    if (_random.nextDouble() >= bonusDropChance) return;
+
+    final normalTypes = [
+      BonusType.explosionRange,
+      BonusType.speed,
+      BonusType.bombCapacity,
+      BonusType.vest,
+    ];
+
+    final type = normalTypes[_random.nextInt(normalTypes.length)];
+
+    bonuses.add(
+      Bonus(id: _nextBonusId++, type: type, position: _tileCenter(row, column)),
+    );
   }
-
-  // 30 % de chance d'obtenir un bonus classique.
-  if (_random.nextDouble() >= bonusDropChance) return;
-
-  final normalTypes = [
-    BonusType.explosionRange,
-    BonusType.speed,
-    BonusType.bombCapacity,
-  ];
-
-  final type = normalTypes[_random.nextInt(normalTypes.length)];
-
-  bonuses.add(Bonus(
-    id: _nextBonusId++,
-    type: type,
-    position: _tileCenter(row, column),
-  ));
-}
 
   // Vérifie si un joueur récupère un bonus.
   void collectBonuses(List<Player> players) {
@@ -88,6 +89,9 @@ class BonusSystem {
         break;
       case BonusType.goldenFlame:
         player.explosionRange = GameConstants.goldenFlameRange;
+        break;
+      case BonusType.vest:
+        player.invincibilityTimer = GameConstants.vestDuration;
         break;
     }
   }

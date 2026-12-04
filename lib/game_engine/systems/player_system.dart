@@ -1,4 +1,3 @@
-
 import 'dart:ui';
 
 import '../../core/constants/game_constants.dart';
@@ -9,12 +8,15 @@ class PlayerSystem {
   // Taille approximative du joueur
   static const double playerRadius = 16.0;
 
-  void update(
-    Player player,
-    double dt,
-    List<List<TileType>> map,
-  ) {
+  void update(Player player, double dt, List<List<TileType>> map) {
     if (!player.isAlive) return;
+    if (player.invincibilityTimer > 0) {
+      player.invincibilityTimer -= dt;
+
+      if (player.invincibilityTimer < 0) {
+        player.invincibilityTimer = 0;
+      }
+    }
 
     // Déplacement horizontal
     final horizontalPosition = Offset(
@@ -37,10 +39,7 @@ class PlayerSystem {
     }
   }
 
-  bool _isBlocked(
-    Offset position,
-    List<List<TileType>> map,
-  ) {
+  bool _isBlocked(Offset position, List<List<TileType>> map) {
     final radius = playerRadius;
     final tileSize = GameConstants.tileSize;
 
@@ -56,8 +55,10 @@ class PlayerSystem {
       final column = (point.dx / tileSize).floor();
       final row = (point.dy / tileSize).floor();
 
-      if (row < 0 || row >= map.length ||
-          column < 0 || column >= map[row].length) {
+      if (row < 0 ||
+          row >= map.length ||
+          column < 0 ||
+          column >= map[row].length) {
         return true;
       }
 
