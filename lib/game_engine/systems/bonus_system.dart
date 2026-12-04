@@ -16,10 +16,10 @@ class BonusSystem {
   static const double bonusDropChance = 0.30;
 
   // Tente de faire apparaître un bonus sur une case.
-void trySpawnBonus(int row, int column) {
+  void trySpawnBonus(int row, int column) {
   final roll = _random.nextDouble();
 
-  // 2 % de chance d'obtenir une Flamme d'or.
+    // 2 % de chance d'obtenir une Flamme d'or.
   if (roll < 0.02) {
     bonuses.add(Bonus(
       id: _nextBonusId++,
