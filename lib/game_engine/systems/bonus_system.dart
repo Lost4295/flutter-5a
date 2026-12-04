@@ -41,6 +41,7 @@ class BonusSystem {
       BonusType.vest,
       BonusType.kick,
       BonusType.disease, // Bonus de maladie
+      BonusType.extraLife, // Nouvelle vie
     ];
 
     final type = normalTypes[_random.nextInt(normalTypes.length)];
@@ -104,6 +105,9 @@ class BonusSystem {
         break;
       case BonusType.kick:
         player.hasKick = true;
+        break;
+      case BonusType.extraLife:
+        player.health++;
         break;
       case BonusType.disease:
         // La maladie est gérée par applyDisease.

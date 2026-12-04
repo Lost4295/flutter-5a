@@ -210,6 +210,7 @@ void _damagePlayersAt(
       if (player.health <= 0) {
         player.isAlive = false;
         player.velocity = Offset.zero;
+        player.health = 0;
       }
     }
   }
