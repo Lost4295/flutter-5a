@@ -1,9 +1,11 @@
+
 import 'dart:ui';
 
 import '../../core/constants/game_constants.dart';
 import '../models/bomb.dart';
 import '../models/player.dart';
 import '../models/tile_type.dart';
+import 'bomb_system.dart';
 
 class PlayerSystem {
   static const double playerRadius = 16.0;
@@ -12,9 +14,11 @@ class PlayerSystem {
     Player player,
     double dt,
     List<List<TileType>> map,
-    List<Bomb> bombs,
+    BombSystem bombSystem,
   ) {
     if (!player.isAlive) return;
+
+    // Mise à jour de l'invincibilité.
     if (player.invincibilityTimer > 0) {
       player.invincibilityTimer -= dt;
 
@@ -29,8 +33,7 @@ class PlayerSystem {
       player.position.dy,
     );
 
-    if (!_isBlocked(horizontalPosition, map) &&
-        !_isBombBlocked(horizontalPosition, player.position, bombs)) {
+    if (_tryMove(player, horizontalPosition, map, bombSystem)) {
       player.position = horizontalPosition;
     }
 
@@ -40,13 +43,66 @@ class PlayerSystem {
       player.position.dy + player.velocity.dy * dt,
     );
 
-    if (!_isBlocked(verticalPosition, map) &&
-        !_isBombBlocked(verticalPosition, player.position, bombs)) {
+    if (_tryMove(player, verticalPosition, map, bombSystem)) {
       player.position = verticalPosition;
     }
   }
 
-  // Vérifie les collisions avec les murs.
+  bool _tryMove(
+    Player player,
+    Offset newPosition,
+    List<List<TileType>> map,
+    BombSystem bombSystem,
+  ) {
+    if (_isBlocked(newPosition, map)) {
+      return false;
+    }
+
+    final tileSize = GameConstants.tileSize;
+
+    final newColumn = (newPosition.dx / tileSize).floor();
+    final newRow = (newPosition.dy / tileSize).floor();
+
+    final currentColumn =
+        (player.position.dx / tileSize).floor();
+    final currentRow =
+        (player.position.dy / tileSize).floor();
+
+    // Recherche d'une bombe sur la case visée.
+    for (final bomb in bombSystem.bombs) {
+      if (bomb.hasExploded) continue;
+
+      final bombColumn =
+          (bomb.position.dx / tileSize).floor();
+      final bombRow =
+          (bomb.position.dy / tileSize).floor();
+
+      final enteringBombTile =
+          newRow == bombRow &&
+          newColumn == bombColumn &&
+          (currentRow != bombRow ||
+              currentColumn != bombColumn);
+
+      if (!enteringBombTile) continue;
+
+      // Sans Coup de pied, la bombe bloque le joueur.
+      if (!player.hasKick) {
+        return false;
+      }
+
+      // Direction dans laquelle le joueur pousse la bombe.
+      final direction = newPosition - player.position;
+
+      // La bombe commence à rouler.
+      bombSystem.kickBomb(bomb, direction);
+
+      // Le joueur ne traverse pas la bombe.
+      return false;
+    }
+
+    return true;
+  }
+
   bool _isBlocked(
     Offset position,
     List<List<TileType>> map,
