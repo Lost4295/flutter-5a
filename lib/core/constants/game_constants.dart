@@ -26,7 +26,7 @@ class GameConstants {
   static const int defaultPlayerHealth = 1;
 
   // Bonus
-  static const double bonusSpawnChance = 0.3;
+  static const double bonusSpawnChance = 0.8;
   static const double flameDropChance = 0.02;
   static const double vestDuration = 5.0;
 }

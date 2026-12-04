@@ -1,4 +1,3 @@
-
 import 'dart:ui';
 
 import '../../core/constants/game_constants.dart';
@@ -17,8 +16,7 @@ class BombSystem {
     if (!player.isAlive) return false;
 
     final playerBombs = bombs.where(
-      (bomb) =>
-          bomb.ownerId == player.id && !bomb.hasExploded,
+      (bomb) => bomb.ownerId == player.id && !bomb.hasExploded,
     );
 
     if (playerBombs.length >= player.bombCapacity) {
@@ -28,9 +26,7 @@ class BombSystem {
     final position = _snapToTileCenter(player.position);
 
     final alreadyExists = bombs.any(
-      (bomb) =>
-          !bomb.hasExploded &&
-          bomb.position == position,
+      (bomb) => !bomb.hasExploded && bomb.position == position,
     );
 
     if (alreadyExists) return false;
@@ -40,7 +36,7 @@ class BombSystem {
         id: _nextBombId++,
         ownerId: player.id,
         position: position,
-        explosionRange: player.explosionRange,
+        explosionRange: player.diseaseEffect == DiseaseEffect.tinyFlames ? 1 : player.explosionRange,
         remainingTime: GameConstants.bombExplosionDelay,
       ),
     );
@@ -53,11 +49,10 @@ class BombSystem {
     if (bomb.hasExploded || bomb.isMoving) return false;
     if (direction == Offset.zero) return false;
 
-    final normalizedDirection =
-        direction / direction.distance;
+    final normalizedDirection = direction / direction.distance;
 
-    bomb.velocity = normalizedDirection *
-        (bombMovementSpeed * GameConstants.tileSize);
+    bomb.velocity =
+        normalizedDirection * (bombMovementSpeed * GameConstants.tileSize);
 
     bomb.isMoving = true;
 
@@ -83,11 +78,7 @@ class BombSystem {
     }
   }
 
-  void _moveBomb(
-    Bomb bomb,
-    double dt,
-    List<List<TileType>> map,
-  ) {
+  void _moveBomb(Bomb bomb, double dt, List<List<TileType>> map) {
     final oldPosition = bomb.position;
     final newPosition = oldPosition + bomb.velocity * dt;
 
@@ -142,10 +133,7 @@ class BombSystem {
     final column = (position.dx / tileSize).floor();
     final row = (position.dy / tileSize).floor();
 
-    return Offset(
-      (column + 0.5) * tileSize,
-      (row + 0.5) * tileSize,
-    );
+    return Offset((column + 0.5) * tileSize, (row + 0.5) * tileSize);
   }
 
   void removeExplodedBombs() {

@@ -2,6 +2,15 @@ import 'dart:ui';
 
 import 'package:bomberman_multiplayer/core/constants/game_constants.dart';
 
+
+
+enum DiseaseEffect {
+  slow,          // Ralentissement
+  tinyFlames,    // Portée des flammes minimale
+  invertedKeys,  // Touches inversées
+  autoBombs,     // Bombes automatiques
+}
+
 class Player {
   final int id;
   Offset position;
@@ -19,6 +28,12 @@ class Player {
   bool get isInvincible => invincibilityTimer > 0;
 
   bool hasKick = false;
+
+
+  DiseaseEffect? diseaseEffect;
+
+  bool get hasDisease => diseaseEffect != null;
+
 
   Player({
     required this.id,

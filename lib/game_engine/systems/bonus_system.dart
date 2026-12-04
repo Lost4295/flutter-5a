@@ -13,11 +13,11 @@ class BonusSystem {
   int _nextBonusId = 1;
 
   // Probabilité d'apparition d'un bonus après destruction d'un mur.
-  static const double bonusDropChance = 0.30;
+  static const double bonusDropChance = GameConstants.bonusSpawnChance;
 
   // Tente de faire apparaître un bonus sur une case.
   void trySpawnBonus(int row, int column) {
-  final roll = _random.nextDouble();
+    final roll = _random.nextDouble();
 
     // 2 % de chance d'obtenir une Flamme d'or.
     if (roll < GameConstants.flameDropChance) {
@@ -40,6 +40,7 @@ class BonusSystem {
       BonusType.bombCapacity,
       BonusType.vest,
       BonusType.kick,
+      BonusType.disease, // Bonus de maladie
     ];
 
     final type = normalTypes[_random.nextInt(normalTypes.length)];
@@ -75,6 +76,13 @@ class BonusSystem {
 
   // Applique les effets du bonus au joueur.
   void _applyBonus(Player player, Bonus bonus) {
+    if (bonus.type == BonusType.disease) {
+      applyDisease(player);
+      return;
+    }
+
+    // Tout autre bonus soigne la maladie.
+    player.diseaseEffect = null;
     switch (bonus.type) {
       case BonusType.explosionRange:
         player.explosionRange++;
@@ -97,6 +105,9 @@ class BonusSystem {
       case BonusType.kick:
         player.hasKick = true;
         break;
+      case BonusType.disease:
+        // La maladie est gérée par applyDisease.
+        break;
     }
   }
 
@@ -106,4 +117,71 @@ class BonusSystem {
 
     return Offset((column + 0.5) * tileSize, (row + 0.5) * tileSize);
   }
+
+  void applyDisease(Player player) {
+    const effects = DiseaseEffect.values;
+
+    final random = Random();
+    final selectedEffect = effects[random.nextInt(effects.length)];
+
+    player.diseaseEffect = selectedEffect;
+  }
+
+void handleExplosionAt(
+  int row,
+  int column,
+  List<List<TileType>> map,
+) {
+  final tileSize = GameConstants.tileSize;
+
+  final affectedBonuses = bonuses.where((bonus) {
+    final bonusRow = (bonus.position.dy / tileSize).floor();
+    final bonusColumn = (bonus.position.dx / tileSize).floor();
+
+    return bonusRow == row && bonusColumn == column;
+  }).toList();
+
+  for (final bonus in affectedBonuses) {
+    // Le bonus Maladie est téléporté.
+    if (bonus.type == BonusType.disease) {
+      final freeTiles = <List<int>>[];
+
+      for (int r = 0; r < map.length; r++) {
+        for (int c = 0; c < map[r].length; c++) {
+          if (map[r][c] != TileType.empty) continue;
+
+          final occupied = bonuses.any((other) {
+            if (other.id == bonus.id) return false;
+
+            final otherRow =
+                (other.position.dy / tileSize).floor();
+            final otherColumn =
+                (other.position.dx / tileSize).floor();
+
+            return otherRow == r && otherColumn == c;
+          });
+
+          if (!occupied && (r != row || c != column)) {
+            freeTiles.add([r, c]);
+          }
+        }
+      }
+
+      // S'il n'y a aucune case libre, le bonus reste sur place.
+      if (freeTiles.isEmpty) continue;
+
+      final destination =
+          freeTiles[_random.nextInt(freeTiles.length)];
+
+      bonus.position = _tileCenter(
+        destination[0],
+        destination[1],
+      );
+    } else {
+      // Les autres bonus sont détruits par les flammes.
+      bonuses.remove(bonus);
+    }
+  }
+}
+
 }

@@ -1,4 +1,3 @@
-
 import 'dart:ui';
 
 import '../../core/constants/game_constants.dart';
@@ -12,7 +11,7 @@ class ExplosionSystem {
   final List<Explosion> explosions = [];
 
   final Set<int> _processedBombIds = {};
-
+  final Map<Explosion, Set<int>> _damagedPlayersByExplosion = {};
   void update(
     List<Bomb> bombs,
     List<List<TileType>> map,
@@ -24,9 +23,7 @@ class ExplosionSystem {
     while (true) {
       final pendingBombs = bombs
           .where(
-            (bomb) =>
-                bomb.hasExploded &&
-                !_processedBombIds.contains(bomb.id),
+            (bomb) => bomb.hasExploded && !_processedBombIds.contains(bomb.id),
           )
           .toList();
 
@@ -35,31 +32,43 @@ class ExplosionSystem {
       for (final bomb in pendingBombs) {
         _processedBombIds.add(bomb.id);
 
-        _createExplosion(
-          bomb,
-          bombs,
-          map,
-          players,
-          bonusSystem,
-        );
+        _createExplosion(bomb, bombs, map, players, bonusSystem);
       }
     }
 
     // Met à jour la durée des flammes.
+
+    // Vérifie les dégâts tant que les flammes sont actives.
     for (final explosion in explosions) {
+      final damagedPlayers = _damagedPlayersByExplosion[explosion];
+
+      if (damagedPlayers != null) {
+        final tileSize = GameConstants.tileSize;
+
+        final row = (explosion.position.dy / tileSize).floor();
+        final column = (explosion.position.dx / tileSize).floor();
+
+        _damagePlayersAt(row, column, players, damagedPlayers);
+      }
+
       explosion.remainingTime -= dt;
     }
 
-    explosions.removeWhere(
-      (explosion) => explosion.remainingTime <= 0,
-    );
+    // Supprime les flammes expirées et leurs données.
+    final expiredExplosions = explosions
+        .where((explosion) => explosion.remainingTime <= 0)
+        .toList();
+
+    for (final explosion in expiredExplosions) {
+      _damagedPlayersByExplosion.remove(explosion);
+    }
+
+    explosions.removeWhere((explosion) => explosion.remainingTime <= 0);
 
     // Nettoie les identifiants des bombes supprimées.
     final activeIds = bombs.map((bomb) => bomb.id).toSet();
 
-    _processedBombIds.removeWhere(
-      (id) => !activeIds.contains(id),
-    );
+    _processedBombIds.removeWhere((id) => !activeIds.contains(id));
   }
 
   void _createExplosion(
@@ -82,21 +91,19 @@ class ExplosionSystem {
       centerColumn,
       players,
       damagedPlayers,
+      bonusSystem,
+      map,
     );
 
     const directions = [
       [0, -1], // Haut
-      [0, 1],  // Bas
+      [0, 1], // Bas
       [-1, 0], // Gauche
-      [1, 0],  // Droite
+      [1, 0], // Droite
     ];
 
     for (final direction in directions) {
-      for (
-        int distance = 1;
-        distance <= bomb.explosionRange;
-        distance++
-      ) {
+      for (int distance = 1; distance <= bomb.explosionRange; distance++) {
         final row = centerRow + direction[1] * distance;
         final column = centerColumn + direction[0] * distance;
 
@@ -119,25 +126,17 @@ class ExplosionSystem {
         if (tile == TileType.destructibleWall) {
           map[row][column] = TileType.empty;
 
+          _addExplosion(row, column, players, damagedPlayers, bonusSystem, map);
           bonusSystem.trySpawnBonus(row, column);
-
-          _addExplosion(
-            row,
-            column,
-            players,
-            damagedPlayers,
-          );
 
           break;
         }
 
         // Déclenche les bombes touchées.
         for (final otherBomb in bombs) {
-          final bombRow =
-              (otherBomb.position.dy / tileSize).floor();
+          final bombRow = (otherBomb.position.dy / tileSize).floor();
 
-          final bombColumn =
-              (otherBomb.position.dx / tileSize).floor();
+          final bombColumn = (otherBomb.position.dx / tileSize).floor();
 
           if (!otherBomb.hasExploded &&
               bombRow == row &&
@@ -146,53 +145,73 @@ class ExplosionSystem {
           }
         }
 
-        _addExplosion(
-          row,
-          column,
-          players,
-          damagedPlayers,
-        );
+        _addExplosion(row, column, players, damagedPlayers, bonusSystem, map);
       }
     }
   }
 
-  void _addExplosion(
-    int row,
-    int column,
-    List<Player> players,
-    Set<int> damagedPlayers,
-  ) {
-    final tileSize = GameConstants.tileSize;
 
-    final position = Offset(
-      (column + 0.5) * tileSize,
-      (row + 0.5) * tileSize,
-    );
+void _addExplosion(
+  int row,
+  int column,
+  List<Player> players,
+  Set<int> damagedPlayers,
+  BonusSystem bonusSystem,
+  List<List<TileType>> map,
+) {
+  final tileSize = GameConstants.tileSize;
 
-    explosions.add(
-      Explosion(position: position),
-    );
+  final position = Offset(
+    (column + 0.5) * tileSize,
+    (row + 0.5) * tileSize,
+  );
 
-    for (final player in players) {
-      if (!player.isAlive || player.isInvincible) continue;
-      if (damagedPlayers.contains(player.id)) continue;
+  final explosion = Explosion(position: position);
 
-      final playerRow =
-          (player.position.dy / tileSize).floor();
+  explosions.add(explosion);
 
-      final playerColumn =
-          (player.position.dx / tileSize).floor();
+  // Toutes les flammes de cette bombe partagent
+  // la même liste de joueurs déjà touchés.
+  _damagedPlayersByExplosion[explosion] = damagedPlayers;
 
-      if (playerRow == row && playerColumn == column) {
-        damagedPlayers.add(player.id);
+  bonusSystem.handleExplosionAt(row, column, map);
 
-        player.health--;
+  _damagePlayersAt(
+    row,
+    column,
+    players,
+    damagedPlayers,
+  );
+}
 
-        if (player.health <= 0) {
-          player.isAlive = false;
-          player.velocity = Offset.zero;
-        }
+void _damagePlayersAt(
+  int row,
+  int column,
+  List<Player> players,
+  Set<int> damagedPlayers,
+) {
+  final tileSize = GameConstants.tileSize;
+
+  for (final player in players) {
+    if (!player.isAlive || player.isInvincible) continue;
+    if (damagedPlayers.contains(player.id)) continue;
+
+    final playerRow =
+        (player.position.dy / tileSize).floor();
+
+    final playerColumn =
+        (player.position.dx / tileSize).floor();
+
+    if (playerRow == row && playerColumn == column) {
+      damagedPlayers.add(player.id);
+
+      player.health--;
+
+      if (player.health <= 0) {
+        player.isAlive = false;
+        player.velocity = Offset.zero;
       }
     }
   }
+}
 }
