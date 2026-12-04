@@ -1,4 +1,3 @@
-
 import 'dart:ui';
 
 import 'package:bomberman_multiplayer/core/constants/game_constants.dart';
@@ -14,6 +13,10 @@ class Player {
   int explosionRange;
 
   bool isAlive;
+
+  double invincibilityTimer = 0.0;
+
+  bool get isInvincible => invincibilityTimer > 0;
 
   Player({
     required this.id,
@@ -32,12 +35,12 @@ class Player {
     );
   }
 
-// Mise à jour de la position selon la vitesse
-void updatePosition(double dt) {
-  if (!isAlive) return;
+  // Mise à jour de la position selon la vitesse
+  void updatePosition(double dt) {
+    if (!isAlive) return;
 
-  position += velocity * dt;
-}
+    position += velocity * dt;
+  }
 
   // Éliminer le joueur
   void eliminate() {

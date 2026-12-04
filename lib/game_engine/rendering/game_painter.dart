@@ -1,4 +1,3 @@
-
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -11,20 +10,15 @@ import '../models/tile_type.dart';
 class GamePainter extends CustomPainter {
   final GameLoop gameLoop;
 
-  final Paint _backgroundPaint =
-      Paint()..color = const Color(0xFF17212B);
+  final Paint _backgroundPaint = Paint()..color = const Color(0xFF17212B);
 
-  final Paint _emptyPaint =
-      Paint()..color = const Color(0xFF34495E);
+  final Paint _emptyPaint = Paint()..color = const Color(0xFF34495E);
 
-  final Paint _wallPaint =
-      Paint()..color = const Color(0xFF687C8F);
+  final Paint _wallPaint = Paint()..color = const Color(0xFF687C8F);
 
-  final Paint _blockPaint =
-      Paint()..color = const Color(0xFFB97745);
+  final Paint _blockPaint = Paint()..color = const Color(0xFFB97745);
 
-  final Paint _playerPaint =
-      Paint()..color = const Color(0xFF3498DB);
+  final Paint _playerPaint = Paint()..color = const Color(0xFF3498DB);
 
   final Paint _playerBorderPaint = Paint()
     ..color = Colors.white
@@ -36,34 +30,28 @@ class GamePainter extends CustomPainter {
     ..style = PaintingStyle.stroke
     ..strokeWidth = 1;
 
-  final Paint _bombPaint =
-      Paint()..color = const Color(0xFF202020);
+  final Paint _bombPaint = Paint()..color = const Color(0xFF202020);
 
-  final Paint _bombHighlightPaint =
-      Paint()..color = const Color(0xFF626262);
+  final Paint _bombHighlightPaint = Paint()..color = const Color(0xFF626262);
 
   final Paint _fusePaint = Paint()
     ..color = const Color(0xFFFFD166)
     ..strokeWidth = 3
     ..strokeCap = StrokeCap.round;
 
-  final Paint _fireOuterPaint =
-      Paint()..color = const Color(0xFFFF6B00);
+  final Paint _fireOuterPaint = Paint()..color = const Color(0xFFFF6B00);
 
-  final Paint _fireInnerPaint =
-      Paint()..color = const Color(0xFFFFD43B);
+  final Paint _fireInnerPaint = Paint()..color = const Color(0xFFFFD43B);
 
-  final Paint _rangeBonusPaint =
-      Paint()..color = const Color(0xFFFF6B00);
+  final Paint _rangeBonusPaint = Paint()..color = const Color(0xFFFF6B00);
 
-  final Paint _speedBonusPaint =
-      Paint()..color = const Color(0xFF27AE60);
+  final Paint _speedBonusPaint = Paint()..color = const Color(0xFF27AE60);
 
-  final Paint _capacityBonusPaint =
-      Paint()..color = const Color(0xFF3498DB);
+  final Paint _capacityBonusPaint = Paint()..color = const Color(0xFF3498DB);
 
-  final Paint _goldenFlameBonusPaint =
-      Paint()..color = const Color(0xFFFFD700);
+  final Paint _goldenFlameBonusPaint = Paint()..color = const Color.fromARGB(255, 255, 98, 0);
+
+  final Paint _vestBonusPaint = Paint()..color = const Color(0xFF8E44AD);
 
   final Paint _bonusBorderPaint = Paint()
     ..color = Colors.white
@@ -79,10 +67,7 @@ class GamePainter extends CustomPainter {
     final rows = GameConstants.mapRows;
     final columns = GameConstants.mapColumns;
 
-    final tileSize = math.min(
-      size.width / columns,
-      size.height / rows,
-    );
+    final tileSize = math.min(size.width / columns, size.height / rows);
 
     final boardWidth = tileSize * columns;
     final boardHeight = tileSize * rows;
@@ -129,8 +114,7 @@ class GamePainter extends CustomPainter {
     final scale = tileSize / GameConstants.tileSize;
 
     // 2. Dessin des explosions.
-    for (final explosion
-        in gameLoop.state.explosionSystem.explosions) {
+    for (final explosion in gameLoop.state.explosionSystem.explosions) {
       final center = Offset(
         explosion.position.dx * scale,
         explosion.position.dy * scale,
@@ -149,18 +133,12 @@ class GamePainter extends CustomPainter {
       );
 
       canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          outerRect,
-          Radius.circular(tileSize * 0.2),
-        ),
+        RRect.fromRectAndRadius(outerRect, Radius.circular(tileSize * 0.2)),
         _fireOuterPaint,
       );
 
       canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          innerRect,
-          Radius.circular(tileSize * 0.2),
-        ),
+        RRect.fromRectAndRadius(innerRect, Radius.circular(tileSize * 0.2)),
         _fireInnerPaint,
       );
     }
@@ -197,6 +175,10 @@ class GamePainter extends CustomPainter {
           bonusPaint = _goldenFlameBonusPaint;
           symbol = '🌟';
           break;
+        case BonusType.vest:
+          bonusPaint = _vestBonusPaint;
+          symbol = '🧥';
+          break;
       }
 
       canvas.drawCircle(center, radius, bonusPaint);
@@ -225,20 +207,14 @@ class GamePainter extends CustomPainter {
     for (final bomb in gameLoop.state.bombSystem.bombs) {
       if (bomb.hasExploded) continue;
 
-      final center = Offset(
-        bomb.position.dx * scale,
-        bomb.position.dy * scale,
-      );
+      final center = Offset(bomb.position.dx * scale, bomb.position.dy * scale);
 
       final radius = 13.0 * scale;
 
       canvas.drawCircle(center, radius, _bombPaint);
 
       canvas.drawCircle(
-        Offset(
-          center.dx - radius * 0.3,
-          center.dy - radius * 0.3,
-        ),
+        Offset(center.dx - radius * 0.3, center.dy - radius * 0.3),
         radius * 0.3,
         _bombHighlightPaint,
       );
@@ -259,6 +235,14 @@ class GamePainter extends CustomPainter {
     // 5. Dessin des joueurs.
     for (final player in gameLoop.state.players) {
       if (!player.isAlive) continue;
+      if (player.isInvincible) {
+        final auraPaint = Paint()
+          ..color = const Color(0x99FF69B4)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 5;
+
+        canvas.drawCircle(player.position, 23, auraPaint);
+      }
 
       final playerCenter = Offset(
         player.position.dx * scale,

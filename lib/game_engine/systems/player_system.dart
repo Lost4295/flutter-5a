@@ -1,4 +1,3 @@
-
 import 'dart:ui';
 
 import '../../core/constants/game_constants.dart';
@@ -16,6 +15,13 @@ class PlayerSystem {
     List<Bomb> bombs,
   ) {
     if (!player.isAlive) return;
+    if (player.invincibilityTimer > 0) {
+      player.invincibilityTimer -= dt;
+
+      if (player.invincibilityTimer < 0) {
+        player.invincibilityTimer = 0;
+      }
+    }
 
     // Déplacement horizontal.
     final horizontalPosition = Offset(

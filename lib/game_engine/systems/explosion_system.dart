@@ -174,8 +174,7 @@ class ExplosionSystem {
     );
 
     for (final player in players) {
-      if (!player.isAlive) continue;
-
+      if (!player.isAlive || player.isInvincible) continue;
       if (damagedPlayers.contains(player.id)) continue;
 
       final playerRow =
