@@ -1,3 +1,5 @@
+export const PROTOCOL_VERSION = 1;
+
 export type Direction = "up" | "down" | "left" | "right";
 export type InputCommand = { k: "move"; d: Direction | null } | { k: "bomb" };
 
