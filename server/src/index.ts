@@ -17,17 +17,17 @@ const wss = new WebSocketServer({ server: httpServer, maxPayload: 16 * 1024 });
 
 wss.on("connection", (socket, request) => {
     const address = request.socket.remoteAddress;
-    console.log(`[ws] connexion depuis ${address}`);
+    console.log(`[ws] connexion from ${address}`);
 
     socket.on("message", (data) => {
-        console.log(`[ws] message reçu : ${data.toString()}`);
+        console.log(`[ws] message received: ${data.toString()}`);
     });
 
     socket.on("close", (code) => {
-        console.log(`[ws] déconnexion de ${address} (code ${code})`);
+        console.log(`[ws] disconnection of ${address} (code ${code})`);
     });
 });
 
 httpServer.listen(port, () => {
-    console.log(`[server] en écoute sur le port ${port}`);
+    console.log(`[server] listening on port: ${port}`);
 });
