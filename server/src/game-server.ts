@@ -1,25 +1,59 @@
-import { ClientRegistry } from "./client-registry.js";
+import { ClientRegistry, type Client } from "./client-registry.js";
 import { CloseCode, type Connection } from "./connection.js";
 import {
     PROTOCOL_VERSION,
     encode,
     parseClientMessage,
+    type ClientMessage,
     type ClientMessageOf,
+    type ErrorCode,
+    type RoomState,
     type ServerMessage,
 } from "./protocol.js";
+import { Room } from "./room.js";
 
 export interface Logger {
     info(message: string): void;
     warn(message: string): void;
 }
 
+export type GameServerOptions = {
+    logger?: Logger;
+    random?: () => number;
+};
+
+const ROOM_CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+const ROOM_CODE_LENGTH = 4;
+
+const ERROR_MESSAGES: Record<ErrorCode, string> = {
+    PROTOCOL_MISMATCH: `Server expects protocol version ${PROTOCOL_VERSION}`,
+    ROOM_NOT_FOUND: "No room with this code",
+    ROOM_FULL: "The room is full",
+    GAME_IN_PROGRESS: "A game is already in progress in this room",
+    NOT_HOST: "Only the host can do this",
+    NOT_ENOUGH_PLAYERS: "At least 2 players are needed to start",
+    NOT_READY: "Every player must be ready",
+    ROOM_CLOSED: "The room has been closed",
+};
+
 export class GameServer {
     private readonly clients = new ClientRegistry();
+    private readonly rooms = new Map<string, Room>();
+    private readonly roomCodeByClientId = new Map<string, string>();
+    private readonly logger: Logger;
+    private readonly random: () => number;
 
-    constructor(private readonly logger: Logger = console) {}
+    constructor(options: GameServerOptions = {}) {
+        this.logger = options.logger ?? console;
+        this.random = options.random ?? Math.random;
+    }
 
     get clientCount(): number {
         return this.clients.size;
+    }
+
+    get roomCount(): number {
+        return this.rooms.size;
     }
 
     handleConnection(connection: Connection): void {
@@ -49,7 +83,7 @@ export class GameServer {
             return;
         }
 
-        this.logger.info(`[ws] "${message.t}" from ${client.name} not handled yet`);
+        this.handleClientMessage(client, message);
     }
 
     handleClose(connection: Connection): void {
@@ -60,15 +94,12 @@ export class GameServer {
         }
 
         this.logger.info(`[ws] ${client.name} disconnected`);
+        this.leaveCurrentRoom(client.id);
     }
 
     private handleHello(connection: Connection, message: ClientMessageOf<"hello">): void {
         if (message.v !== PROTOCOL_VERSION) {
-            this.send(connection, {
-                t: "error",
-                code: "PROTOCOL_MISMATCH",
-                message: `Server expects protocol version ${PROTOCOL_VERSION}`,
-            });
+            this.sendError(connection, "PROTOCOL_MISMATCH");
             connection.close(CloseCode.ProtocolMismatch, "protocol mismatch");
             return;
         }
@@ -86,7 +117,168 @@ export class GameServer {
             this.logger.info(`[ws] ${message.name} identified`);
         }
 
-        this.send(connection, { t: "welcome", clientId: message.clientId, room: null });
+        const room = this.roomOf(message.clientId);
+        this.send(connection, {
+            t: "welcome",
+            clientId: message.clientId,
+            room: room === undefined ? null : this.stateOf(room),
+        });
+    }
+
+    private handleClientMessage(client: Client, message: ClientMessage): void {
+        switch (message.t) {
+            case "create_room":
+                this.createRoom(client);
+                break;
+            case "join_room":
+                this.joinRoom(client, message.code);
+                break;
+            case "leave_room":
+                this.leaveCurrentRoom(client.id);
+                break;
+            case "set_ready":
+                this.setReady(client, message.ready);
+                break;
+            case "start_game":
+                this.startGame(client, message.seed);
+                break;
+            default:
+                this.logger.info(`[ws] "${message.t}" from ${client.name} not handled yet`);
+        }
+    }
+
+    private createRoom(client: Client): void {
+        this.leaveCurrentRoom(client.id);
+
+        const room = new Room(this.generateRoomCode(), client.id, client.name);
+        this.rooms.set(room.code, room);
+        this.roomCodeByClientId.set(client.id, room.code);
+
+        this.logger.info(`[room] ${client.name} created room ${room.code}`);
+        this.broadcastRoomState(room);
+    }
+
+    private joinRoom(client: Client, code: string): void {
+        const room = this.rooms.get(code);
+        if (room === undefined) {
+            this.sendError(client.connection, "ROOM_NOT_FOUND");
+            return;
+        }
+
+        const result = room.join(client.id, client.name);
+        if (!result.ok) {
+            this.sendError(client.connection, result.code);
+            return;
+        }
+
+        if (this.roomOf(client.id) !== room) {
+            this.leaveCurrentRoom(client.id);
+        }
+        this.roomCodeByClientId.set(client.id, room.code);
+        this.logger.info(`[room] ${client.name} joined room ${room.code} in slot ${result.slot}`);
+        this.broadcastRoomState(room);
+    }
+
+    private leaveCurrentRoom(clientId: string): void {
+        const room = this.roomOf(clientId);
+        if (room === undefined) {
+            return;
+        }
+
+        this.roomCodeByClientId.delete(clientId);
+        const outcome = room.leave(clientId);
+
+        switch (outcome) {
+            case "not_member":
+                return;
+            case "room_empty":
+                this.rooms.delete(room.code);
+                this.logger.info(`[room] room ${room.code} closed: empty`);
+                return;
+            case "host_left_game":
+                this.closeRoom(room);
+                return;
+            case "left":
+                this.broadcastRoomState(room);
+                return;
+        }
+    }
+
+    private setReady(client: Client, ready: boolean): void {
+        const room = this.roomOf(client.id);
+        if (room === undefined || !room.setReady(client.id, ready)) {
+            this.logger.warn(`[room] set_ready ignored for ${client.name}`);
+            return;
+        }
+
+        this.broadcastRoomState(room);
+    }
+
+    private startGame(client: Client, seed: number): void {
+        const room = this.roomOf(client.id);
+        if (room === undefined) {
+            this.logger.warn(`[room] start_game ignored: ${client.name} is not in a room`);
+            return;
+        }
+
+        const result = room.start(client.id);
+        if (!result.ok) {
+            this.sendError(client.connection, result.code);
+            return;
+        }
+
+        this.logger.info(`[room] game started in room ${room.code}`);
+        this.broadcast(room, { t: "game_started", seed, slots: result.slots });
+        this.broadcastRoomState(room);
+    }
+
+    private closeRoom(room: Room): void {
+        this.rooms.delete(room.code);
+        for (const clientId of room.clientIds) {
+            this.roomCodeByClientId.delete(clientId);
+            const connection = this.clients.findById(clientId)?.connection;
+            if (connection !== undefined) {
+                this.sendError(connection, "ROOM_CLOSED");
+            }
+        }
+        this.logger.info(`[room] room ${room.code} closed: host left during the game`);
+    }
+
+    private roomOf(clientId: string): Room | undefined {
+        const code = this.roomCodeByClientId.get(clientId);
+        return code === undefined ? undefined : this.rooms.get(code);
+    }
+
+    private stateOf(room: Room): RoomState {
+        return room.toState((clientId) => this.clients.findById(clientId) !== undefined);
+    }
+
+    private broadcastRoomState(room: Room): void {
+        this.broadcast(room, { t: "room_state", ...this.stateOf(room) });
+    }
+
+    private broadcast(room: Room, message: ServerMessage): void {
+        const data = encode(message);
+        for (const clientId of room.clientIds) {
+            this.clients.findById(clientId)?.connection.send(data);
+        }
+    }
+
+    private generateRoomCode(): string {
+        for (;;) {
+            let code = "";
+            for (let i = 0; i < ROOM_CODE_LENGTH; i++) {
+                const index = Math.floor(this.random() * ROOM_CODE_LETTERS.length);
+                code += ROOM_CODE_LETTERS.charAt(index);
+            }
+            if (!this.rooms.has(code)) {
+                return code;
+            }
+        }
+    }
+
+    private sendError(connection: Connection, code: ErrorCode): void {
+        this.send(connection, { t: "error", code, message: ERROR_MESSAGES[code] });
     }
 
     private send(connection: Connection, message: ServerMessage): void {
