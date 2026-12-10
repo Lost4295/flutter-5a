@@ -23,6 +23,7 @@ export type ErrorCode =
     | "ROOM_FULL"
     | "GAME_IN_PROGRESS"
     | "NOT_HOST"
+    | "NOT_ENOUGH_PLAYERS"
     | "NOT_READY"
     | "ROOM_CLOSED";
 
@@ -38,6 +39,8 @@ export type ClientMessage =
     | { t: "input"; seq: number; cmd: InputCommand }
     | { t: "snapshot" }
     | { t: "game_over"; winnerSlot: number | null };
+
+export type ClientMessageOf<T extends ClientMessage["t"]> = Extract<ClientMessage, { t: T }>;
 
 
 export type ServerMessage =

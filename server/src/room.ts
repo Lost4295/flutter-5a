@@ -14,7 +14,7 @@ export type JoinResult =
     { ok: true; slot: number } |
     { ok: false; code: "ROOM_FULL" | "GAME_IN_PROGRESS" };
 
-export type LeaveOutcome = "not_member" | "left" | "room_empty" | "host_left_the_game";
+export type LeaveOutcome = "not_member" | "left" | "room_empty" | "host_left_game";
 
 export type StartResult =
     { ok: true; slots: number[] } |
@@ -62,7 +62,7 @@ export class Room {
             return { ok: false, code: "ROOM_FULL" };
         }
 
-        this.players.push({ ciendId, slot, name, ready: false });
+        this.players.push({ clientId, slot, name, ready: false });
         this.players.sort((a, b) => a.slot - b.slot);
         return { ok: true, slot };
     }
@@ -80,8 +80,9 @@ export class Room {
         }
 
         if (this.isHost(clientId)) {
+            this.hostClientId = this.players[0]!.clientId;
             if (this.isPlaying) {
-                this.hostClientId = this.players[0]!.clientId;
+                return "host_left_game";
             }
         }
 
