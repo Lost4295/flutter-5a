@@ -124,6 +124,18 @@ export class Room {
         return { ok: true, slots: this.players.map((player) => player.slot) };
     }
 
+    end(clientId: string): boolean {
+        if (!this.isHost(clientId) || !this.isPlaying) {
+            return false;
+        }
+
+        this.status = "lobby";
+        for (const player of this.players) {
+            player.ready = false;
+        }
+        return true;
+    }
+
     toState(isConnected: (clientId: string) => boolean): RoomState {
         return {
             code: this.code,
