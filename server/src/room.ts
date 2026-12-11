@@ -46,6 +46,10 @@ export class Room {
         return this.hostClientId === clientId;
     }
 
+    slotOf(clientId: string): number | undefined {
+        return this.find(clientId)?.slot;
+    }
+
     join(clientId: string, name: string): JoinResult {
         const existing = this.find(clientId);
         if (existing !== undefined) {

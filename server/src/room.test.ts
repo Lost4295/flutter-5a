@@ -147,4 +147,50 @@ describe("Room", () => {
             );
         });
     });
+
+    describe("end", () => {
+        beforeEach(() => {
+            room.join("b", "B");
+            room.setReady("b", true);
+            room.start("host");
+        });
+
+        it("sends the room back to the lobby and resets ready flags", () => {
+            assert.equal(room.end("host"), true);
+
+            const state = room.toState(everyoneConnected);
+            assert.equal(state.status, "lobby");
+            assert.deepEqual(
+                state.players.map((player) => player.ready),
+                [false, false],
+            );
+        });
+
+        it("refuses a guest", () => {
+            assert.equal(room.end("b"), false);
+            assert.equal(room.isPlaying, true);
+        });
+
+        it("refuses when no game is running", () => {
+            room.end("host");
+
+            assert.equal(room.end("host"), false);
+        });
+
+        it("allows a new game afterwards", () => {
+            room.end("host");
+            room.setReady("b", true);
+
+            assert.deepEqual(room.start("host"), { ok: true, slots: [0, 1] });
+        });
+    });
+
+    describe("slotOf", () => {
+        it("returns the slot of a member and undefined otherwise", () => {
+            room.join("b", "B");
+
+            assert.equal(room.slotOf("b"), 1);
+            assert.equal(room.slotOf("stranger"), undefined);
+        });
+    });
 });
