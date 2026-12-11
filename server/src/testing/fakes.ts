@@ -4,11 +4,13 @@ import { PROTOCOL_VERSION, type ServerMessage } from "../protocol.js";
 
 export class FakeConnection implements Connection {
     readonly sent: ServerMessage[] = [];
+    readonly raw: string[] = [];
     closed: { code: number; reason: string } | null = null;
 
     constructor(readonly address = "test") {}
 
     send(data: string): void {
+        this.raw.push(data);
         this.sent.push(JSON.parse(data) as ServerMessage);
     }
 
@@ -28,6 +30,7 @@ export class FakeConnection implements Connection {
 
     clear(): void {
         this.sent.length = 0;
+        this.raw.length = 0;
     }
 }
 
