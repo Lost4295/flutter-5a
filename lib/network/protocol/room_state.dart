@@ -52,12 +52,22 @@ final class RoomState {
         required this.hostSlot,
         required this.status,
         required this.players,
+        required this.yourSlot,
     });
 
     final String code;
     final int hostSlot;
     final RoomStatus status;
     final List<PlayerInfo> players;
+    final int yourSlot;
+
+    bool get isHost => yourSlot == hostSlot;
+
+    PlayerInfo? get me => playerAt(yourSlot);
+
+    bool get everyGuestReady {
+        return players.every((player) => player.ready || player.slot == hostSlot);
+    }
 
     PlayerInfo? playerAt(int slot) {
         for (final player in players) {
@@ -74,6 +84,7 @@ final class RoomState {
             'hostSlot': final int hostSlot,
             'status': final String statusName,
             'players': final List<Object?> rawPlayers,
+            'yourSlot': final int yourSlot,
         }) {
             final status = RoomStatus.values.asNameMap()[statusName];
             final players = rawPlayers.map(PlayerInfo.fromJson).nonNulls.toList();
@@ -85,6 +96,7 @@ final class RoomState {
                 hostSlot: hostSlot,
                 status: status,
                 players: List.unmodifiable(players),
+                yourSlot: yourSlot,
             );
         }
         return null;
@@ -96,11 +108,12 @@ final class RoomState {
             other.code == code &&
             other.hostSlot == hostSlot &&
             other.status == status &&
+            other.yourSlot == yourSlot &&
             _samePlayers(other.players, players);
     }
 
     @override
-    int get hashCode => Object.hash(code, hostSlot, status, Object.hashAll(players));
+    int get hashCode => Object.hash(code, hostSlot, status, yourSlot, Object.hashAll(players));
 
     static bool _samePlayers(List<PlayerInfo> a, List<PlayerInfo> b) {
         if (a.length != b.length) {
@@ -115,5 +128,5 @@ final class RoomState {
     }
 
     @override
-    String toString() => 'RoomState(code: $code, hostSlot: $hostSlot, status: ${status.name}, players: $players)';
+    String toString() => 'RoomState(code: $code, hostSlot: $hostSlot, status: ${status.name}, yourSlot: $yourSlot, players: $players)';
 }

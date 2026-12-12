@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 const roomJson =
     '"code":"ABCD","hostSlot":0,"status":"lobby","players":['
     '{"slot":0,"name":"Alice","ready":false,"connected":true},'
-    '{"slot":1,"name":"Bob","ready":true,"connected":false}]';
+    '{"slot":1,"name":"Bob","ready":true,"connected":false}],"yourSlot":1';
 
 const expectedRoom = RoomState(
     code: 'ABCD',
@@ -15,6 +15,7 @@ const expectedRoom = RoomState(
         PlayerInfo(slot: 0, name: 'Alice', ready: false, connected: true),
         PlayerInfo(slot: 1, name: 'Bob', ready: true, connected: false),
     ],
+    yourSlot: 1,
 );
 
 void main() {
@@ -75,7 +76,7 @@ void main() {
             test('returns null for an unknown status', () {
                 expect(
                     ServerMessage.decode(
-                        '{"t":"room_state","code":"ABCD","hostSlot":0,"status":"paused","players":[]}',
+                        '{"t":"room_state","code":"ABCD","hostSlot":0,"status":"paused","players":[],"yourSlot":0}',
                     ),
                     isNull,
                 );
@@ -85,7 +86,7 @@ void main() {
                 expect(
                     ServerMessage.decode(
                         '{"t":"room_state","code":"ABCD","hostSlot":0,"status":"lobby",'
-                        '"players":[{"slot":0,"name":"Alice"}]}',
+                        '"players":[{"slot":0,"name":"Alice"}],"yourSlot":0}',
                     ),
                     isNull,
                 );
@@ -171,6 +172,24 @@ void main() {
         test('finds a player by slot', () {
             expect(expectedRoom.playerAt(1)?.name, 'Bob');
             expect(expectedRoom.playerAt(3), isNull);
+        });
+
+        test('knows which player is this client', () {
+            expect(expectedRoom.me?.name, 'Bob');
+            expect(expectedRoom.isHost, isFalse);
+        });
+
+        test('tells whether every guest is ready', () {
+            expect(expectedRoom.everyGuestReady, isTrue);
+        });
+
+        test('returns null when yourSlot is missing', () {
+            expect(
+                ServerMessage.decode(
+                    '{"t":"room_state","code":"ABCD","hostSlot":0,"status":"lobby","players":[]}',
+                ),
+                isNull,
+            );
         });
     });
 }

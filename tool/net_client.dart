@@ -222,6 +222,7 @@ String describeMessage(ServerMessage message) {
 String describeRoom(RoomState room) {
     final players = room.players.map((player) {
         final flags = [
+            if (player.slot == room.yourSlot) 'you',
             if (player.slot == room.hostSlot) 'host',
             if (player.ready) 'ready',
             if (!player.connected) 'offline',
