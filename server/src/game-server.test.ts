@@ -112,6 +112,7 @@ describe("GameServer", () => {
                 hostSlot: 0,
                 status: "lobby",
                 players: [{ slot: 0, name: "Alice", ready: false, connected: true }],
+                yourSlot: 0,
             });
             assert.equal(server.roomCount, 1);
         });
@@ -163,6 +164,13 @@ describe("GameServer", () => {
                     ["Alice", "Bob"],
                 );
             }
+        });
+
+        it("tells each member its own slot", () => {
+            sendTo(server, bob, { t: "join_room", code: "ABCD" });
+
+            assert.equal(alice.messagesOfType("room_state").at(-1)?.yourSlot, 0);
+            assert.equal(bob.messagesOfType("room_state").at(-1)?.yourSlot, 1);
         });
 
         it("answers ROOM_NOT_FOUND for an unknown code", () => {
@@ -256,6 +264,7 @@ describe("GameServer", () => {
             const welcome = newBob.messagesOfType("welcome")[0];
             assert.equal(welcome?.room?.code, "ABCD");
             assert.equal(welcome?.room?.players.length, 2);
+            assert.equal(welcome?.room?.yourSlot, 1);
         });
     });
 

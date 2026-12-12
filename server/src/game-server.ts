@@ -7,7 +7,7 @@ import {
     type ClientMessage,
     type ClientMessageOf,
     type ErrorCode,
-    type RoomState,
+    type RoomView,
     type ServerMessage,
 } from "./protocol.js";
 import { Room } from "./room.js";
@@ -121,7 +121,7 @@ export class GameServer {
         this.send(connection, {
             t: "welcome",
             clientId: message.clientId,
-            room: room === undefined ? null : this.stateOf(room),
+            room: room === undefined ? null : this.viewFor(room, message.clientId),
         });
     }
 
@@ -315,12 +315,16 @@ export class GameServer {
         return code === undefined ? undefined : this.rooms.get(code);
     }
 
-    private stateOf(room: Room): RoomState {
-        return room.toState((clientId) => this.clients.findById(clientId) !== undefined);
+    private viewFor(room: Room, clientId: string): RoomView {
+        const state = room.toState((id) => this.clients.findById(id) !== undefined);
+        return { ...state, yourSlot: room.slotOf(clientId) ?? -1 };
     }
 
     private broadcastRoomState(room: Room): void {
-        this.broadcast(room, { t: "room_state", ...this.stateOf(room) });
+        for (const clientId of room.clientIds) {
+            const connection = this.clients.findById(clientId)?.connection;
+            connection?.send(encode({ t: "room_state", ...this.viewFor(room, clientId) }));
+        }
     }
 
     private broadcast(room: Room, message: ServerMessage): void {
