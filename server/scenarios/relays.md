@@ -1,7 +1,5 @@
 # Scénario de test : relais en jeu
 
-**Phase 1 — Serveur minimal** › Relais en jeu
-
 Objectif : vérifier que, pendant une partie, le serveur transmet les commandes des invités à l'hôte, diffuse les snapshots de l'hôte aux invités, gère la fin de partie, et ignore tout message envoyé par la mauvaise personne ou au mauvais moment.
 
 ## Préparation

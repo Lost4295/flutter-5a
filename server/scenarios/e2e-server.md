@@ -1,7 +1,5 @@
 # Scénario de test : test de bout en bout
 
-**Phase 1 — Serveur minimal** › Test complet de bout en bout
-
 Objectif : vérifier le serveur dans son ensemble sur de vraies connexions réseau. Les tests de bout en bout passent, la démo joue une partie complète avec des bots, le serveur résiste à un message trop gros et s'arrête proprement.
 
 ## Préparation
