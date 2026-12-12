@@ -318,4 +318,130 @@ describe("GameServer", () => {
             assert.equal(carol.messagesOfType("error")[0]?.code, "GAME_IN_PROGRESS");
         });
     });
+
+    describe("during a game", () => {
+        let alice: FakeConnection;
+        let bob: FakeConnection;
+        let carol: FakeConnection;
+
+        beforeEach(() => {
+            alice = connectClient(server, "alice", "Alice");
+            bob = connectClient(server, "bob", "Bob");
+            carol = connectClient(server, "carol", "Carol");
+            sendTo(server, alice, { t: "create_room" });
+            sendTo(server, bob, { t: "join_room", code: "ABCD" });
+            sendTo(server, carol, { t: "join_room", code: "ABCD" });
+            sendTo(server, bob, { t: "set_ready", ready: true });
+            sendTo(server, carol, { t: "set_ready", ready: true });
+            sendTo(server, alice, { t: "start_game", seed: 7 });
+            for (const connection of [alice, bob, carol]) {
+                connection.clear();
+            }
+        });
+
+        describe("input", () => {
+            it("relays a guest input to the host with the guest slot", () => {
+                sendTo(server, carol, { t: "input", seq: 3, cmd: { k: "move", d: "left" } });
+
+                assert.deepEqual(alice.sent, [
+                    { t: "input", slot: 2, seq: 3, cmd: { k: "move", d: "left" } },
+                ]);
+            });
+
+            it("does not send the input to the other guests", () => {
+                sendTo(server, carol, { t: "input", seq: 1, cmd: { k: "bomb" } });
+
+                assert.equal(bob.sent.length, 0);
+                assert.equal(carol.sent.length, 0);
+            });
+
+            it("ignores an input from the host", () => {
+                sendTo(server, alice, { t: "input", seq: 1, cmd: { k: "bomb" } });
+
+                assert.equal(alice.sent.length, 0);
+            });
+
+            it("ignores an input when no game is running", () => {
+                sendTo(server, alice, { t: "game_over", winnerSlot: null });
+                alice.clear();
+
+                sendTo(server, bob, { t: "input", seq: 1, cmd: { k: "bomb" } });
+
+                assert.equal(alice.sent.length, 0);
+            });
+        });
+
+        describe("snapshot", () => {
+            const snapshot = JSON.stringify({
+                t: "snapshot",
+                tick: 12,
+                p: [[0, 1.5, 1.5, "down", true, 1, 1, 2, 3]],
+                futureField: { anything: true },
+            });
+
+            it("relays the exact text to every guest but not to the host", () => {
+                server.handleMessage(alice, snapshot);
+
+                assert.deepEqual(bob.raw, [snapshot]);
+                assert.deepEqual(carol.raw, [snapshot]);
+                assert.equal(alice.raw.length, 0);
+            });
+
+            it("ignores a snapshot from a guest", () => {
+                server.handleMessage(bob, snapshot);
+
+                for (const connection of [alice, bob, carol]) {
+                    assert.equal(connection.raw.length, 0);
+                }
+            });
+        });
+
+        describe("game_over", () => {
+            it("tells everyone and sends the room back to the lobby", () => {
+                sendTo(server, alice, { t: "game_over", winnerSlot: 1 });
+
+                for (const connection of [alice, bob, carol]) {
+                    assert.deepEqual(connection.sent[0], { t: "game_over", winnerSlot: 1 });
+                    const state = connection.messagesOfType("room_state").at(-1);
+                    assert.equal(state?.status, "lobby");
+                    assert.deepEqual(
+                        state?.players.map((player) => player.ready),
+                        [false, false, false],
+                    );
+                }
+            });
+
+            it("ignores a game_over from a guest", () => {
+                sendTo(server, bob, { t: "game_over", winnerSlot: 1 });
+
+                for (const connection of [alice, bob, carol]) {
+                    assert.equal(connection.sent.length, 0);
+                }
+            });
+
+            it("allows a new game afterwards", () => {
+                sendTo(server, alice, { t: "game_over", winnerSlot: null });
+                sendTo(server, bob, { t: "set_ready", ready: true });
+                sendTo(server, carol, { t: "set_ready", ready: true });
+                alice.clear();
+
+                sendTo(server, alice, { t: "start_game", seed: 8 });
+
+                assert.equal(alice.messagesOfType("game_started")[0]?.seed, 8);
+            });
+        });
+
+        describe("guest disconnection", () => {
+            it("tells the host so the player can be stopped", () => {
+                server.handleClose(carol);
+
+                const state = alice.messagesOfType("room_state").at(-1);
+                assert.equal(state?.status, "playing");
+                assert.deepEqual(
+                    state?.players.map((player) => player.slot),
+                    [0, 1],
+                );
+            });
+        });
+    });
 });

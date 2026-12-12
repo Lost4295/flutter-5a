@@ -83,7 +83,7 @@ export class GameServer {
             return;
         }
 
-        this.handleClientMessage(client, message);
+        this.handleClientMessage(client, message, raw);
     }
 
     handleClose(connection: Connection): void {
@@ -125,7 +125,7 @@ export class GameServer {
         });
     }
 
-    private handleClientMessage(client: Client, message: ClientMessage): void {
+    private handleClientMessage(client: Client, message: ClientMessage, raw: string): void {
         switch (message.t) {
             case "create_room":
                 this.createRoom(client);
@@ -142,8 +142,17 @@ export class GameServer {
             case "start_game":
                 this.startGame(client, message.seed);
                 break;
+            case "input":
+                this.relayInput(client, message);
+                break;
+            case "snapshot":
+                this.relaySnapshot(client, raw);
+                break;
+            case "game_over":
+                this.endGame(client, message.winnerSlot);
+                break;
             default:
-                this.logger.info(`[ws] "${message.t}" from ${client.name} not handled yet`);
+                this.logger.warn(`[ws] unexpected "${message.t}" from ${client.name}`);
         }
     }
 
@@ -230,6 +239,63 @@ export class GameServer {
         this.logger.info(`[room] game started in room ${room.code}`);
         this.broadcast(room, { t: "game_started", seed, slots: result.slots });
         this.broadcastRoomState(room);
+    }
+
+    private relayInput(client: Client, message: ClientMessageOf<"input">): void {
+        const room = this.runningGameOf(client, "input");
+        if (room === undefined) {
+            return;
+        }
+
+        const slot = room.slotOf(client.id);
+        if (room.isHost(client.id) || slot === undefined) {
+            this.logger.warn(`[game] input ignored: ${client.name} is the host`);
+            return;
+        }
+
+        const host = this.clients.findById(room.hostId);
+        host?.connection.send(encode({ t: "input", slot, seq: message.seq, cmd: message.cmd }));
+    }
+
+    private relaySnapshot(client: Client, raw: string): void {
+        const room = this.runningGameOf(client, "snapshot");
+        if (room === undefined) {
+            return;
+        }
+
+        if (!room.isHost(client.id)) {
+            this.logger.warn(`[game] snapshot ignored: ${client.name} is not the host`);
+            return;
+        }
+
+        for (const clientId of room.clientIds) {
+            if (clientId !== client.id) {
+                this.clients.findById(clientId)?.connection.send(raw);
+            }
+        }
+    }
+
+    private endGame(client: Client, winnerSlot: number | null): void {
+        const room = this.roomOf(client.id);
+        if (room === undefined || !room.end(client.id)) {
+            this.logger.warn(`[game] game_over ignored from ${client.name}`);
+            return;
+        }
+
+        this.logger.info(`[game] game over in room ${room.code}, winner slot ${winnerSlot}`);
+        this.broadcast(room, { t: "game_over", winnerSlot });
+        this.broadcastRoomState(room);
+    }
+
+    private runningGameOf(client: Client, messageType: string): Room | undefined {
+        const room = this.roomOf(client.id);
+        if (room === undefined || !room.isPlaying) {
+            this.logger.warn(
+                `[game] ${messageType} ignored: ${client.name} is not in a running game`,
+            );
+            return undefined;
+        }
+        return room;
     }
 
     private closeRoom(room: Room): void {
