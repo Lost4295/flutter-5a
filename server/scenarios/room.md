@@ -1,6 +1,6 @@
-# Scénario de test — Étape 1.4 : salons et lobby
+# Scénario de test : salons et lobby
 
-**Phase 1 — Serveur minimal** › 1.4 Salons et lobby
+**Phase 1 — Serveur minimal** › Salons et lobby
 
 Objectif : vérifier sur de vraies connexions WebSocket la création d'un salon, l'arrivée et le départ des joueurs, l'état « prêt », le lancement de la partie et les cas d'erreur.
 
