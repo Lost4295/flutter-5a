@@ -42,6 +42,10 @@ export class Room {
         return this.players.map((player) => player.clientId);
     }
 
+    get hostId(): string {
+            return this.hostClientId;
+        }
+
     isHost(clientId: string): boolean {
         return this.hostClientId === clientId;
     }
