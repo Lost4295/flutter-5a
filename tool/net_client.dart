@@ -6,6 +6,9 @@ import 'package:bomberman_multiplayer/game_engine/contracts/player_command.dart'
 import 'package:bomberman_multiplayer/network/connection/connection_status.dart';
 import 'package:bomberman_multiplayer/network/connection/server_connection.dart';
 import 'package:bomberman_multiplayer/network/protocol/protocol.dart';
+import 'package:bomberman_multiplayer/network/settings/network_settings.dart';
+import 'package:bomberman_multiplayer/network/settings/player_identity.dart';
+import 'package:bomberman_multiplayer/network/settings/settings_store.dart';
 
 const help = '''
 Commands:
@@ -17,6 +20,10 @@ Commands:
   move <up|down|left|right|stop>
   bomb                   place a bomb
   over <slot|draw>       end the game (host only)
+  whoami                 show the client id, the name and the server
+  name <name>            change the name (used from the next connection)
+  server <address>       change the server and reconnect
+  server reset           go back to the default server and reconnect
   latency                show the last measured latency
   status                 show the connection status
   close                  close the connection
@@ -24,29 +31,55 @@ Commands:
   quit                   leave the program
 ''';
 
+final class FileSettingsStore implements SettingsStore {
+    FileSettingsStore(this.file);
+
+    final File file;
+
+    @override
+    Future<String?> read(String key) async => _load()[key];
+
+    @override
+    Future<void> write(String key, String value) async => _save(_load()..[key] = value);
+
+    @override
+    Future<void> remove(String key) async => _save(_load()..remove(key));
+
+    Map<String, String> _load() {
+        if (!file.existsSync()) {
+            return {};
+        }
+        return (jsonDecode(file.readAsStringSync()) as Map<String, Object?>).cast<String, String>();
+    }
+
+    void _save(Map<String, String> values) {
+        file.parent.createSync(recursive: true);
+        file.writeAsStringSync(const JsonEncoder.withIndent('  ').convert(values));
+    }
+}
+
+ServerConnection? current;
+late PlayerIdentity identity;
+
+ServerConnection get connection => current!;
+final subscriptions = <StreamSubscription<Object?>>[];
+
 Future<void> main(List<String> args) async {
-    final url = Uri.parse(args.isNotEmpty ? args[0] : 'ws://localhost:8080');
-    final clientId = args.length > 1 ? args[1] : 'console-$pid';
-    final name = args.length > 2 ? args[2] : 'Console';
+    final profile = args.isNotEmpty ? args[0] : 'default';
+    final file = File('.dart_tool/net_client/$profile.json');
+    final settings = NetworkSettings(FileSettingsStore(file));
 
-    final connection = ServerConnection(
-        url: url,
-        hello: () => Hello(clientId: clientId, name: name),
-    );
-    connection.statusChanges.listen((status) => log('status', describeStatus(status)));
-    connection.messages.where((message) => message is! Pong).listen((message) {
-        log('server', describeMessage(message));
-    });
-
-    stdout.writeln('Connecting to $url as "$name" (clientId: $clientId). Type "help" for commands.');
-    connection.connect();
+    identity = await settings.loadIdentity();
+    stdout.writeln('Profile "$profile" stored in ${file.path}');
+    stdout.writeln('Default server: ${settings.defaultServerUrl}. Type "help" for commands.');
+    await useServer(await settings.loadServerUrl());
 
     var sequence = 0;
     final lines = stdin.transform(utf8.decoder).transform(const LineSplitter());
     await for (final line in lines) {
         final words = line.trim().split(RegExp(r'\s+'));
         final command = words.first.toLowerCase();
-        final argument = words.length > 1 ? words[1] : null;
+        final argument = words.length > 1 ? words.sublist(1).join(' ') : null;
 
         final ClientMessage? message = switch (command) {
             'create' => const CreateRoom(),
@@ -72,6 +105,26 @@ Future<void> main(List<String> args) async {
         }
 
         switch (command) {
+            case 'whoami':
+                log('client', 'clientId ${identity.clientId}, name "${identity.name}", server ${connection.url}');
+            case 'name' when argument != null:
+                final error = await settings.savePlayerName(argument);
+                if (error == null) {
+                    identity = await settings.loadIdentity();
+                    log('client', 'name saved: "${identity.name}" (used from the next connection)');
+                } else {
+                    log('client', 'name refused: ${describeNameError(error)}');
+                }
+            case 'server' when argument == 'reset':
+                await settings.resetServerUrl();
+                await useServer(await settings.loadServerUrl());
+            case 'server' when argument != null:
+                final url = await settings.saveServerUrl(argument);
+                if (url == null) {
+                    log('client', 'address refused: use host:port, ws://, wss://, http:// or https://');
+                } else {
+                    await useServer(url);
+                }
             case 'latency':
                 final latency = connection.latency;
                 log('client', latency == null ? 'no pong received yet' : 'latency ${latency.inMilliseconds} ms');
@@ -95,6 +148,29 @@ Future<void> main(List<String> args) async {
     await connection.dispose();
 }
 
+Future<void> useServer(Uri url) async {
+    for (final subscription in subscriptions) {
+        await subscription.cancel();
+    }
+    subscriptions.clear();
+    await current?.dispose();
+
+    final connection = current = ServerConnection(
+        url: url,
+        hello: () => Hello(clientId: identity.clientId, name: identity.name),
+    );
+    subscriptions
+        ..add(connection.statusChanges.listen((status) => log('status', describeStatus(status))))
+        ..add(
+            connection.messages
+                .where((message) => message is! Pong)
+                .listen((message) => log('server', describeMessage(message))),
+        );
+
+    log('client', 'connecting to $url as "${identity.name}" (clientId ${identity.clientId})');
+    connection.connect();
+}
+
 (bool, Direction?) parseDirection(String? word) {
     if (word == 'stop') {
         return (true, null);
@@ -106,6 +182,13 @@ Future<void> main(List<String> args) async {
 void log(String source, String text) {
     final time = DateTime.now().toIso8601String().substring(11, 23);
     stdout.writeln('$time [$source] $text');
+}
+
+String describeNameError(PlayerNameError error) {
+    return switch (error) {
+        PlayerNameError.empty => 'the name is empty',
+        PlayerNameError.tooLong => 'the name is longer than $maxPlayerNameLength characters',
+    };
 }
 
 String describeStatus(ConnectionStatus status) {
