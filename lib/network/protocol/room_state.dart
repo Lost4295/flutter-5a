@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:meta/meta.dart';
 
 enum RoomStatus { lobby, playing }
 
@@ -96,11 +96,23 @@ final class RoomState {
             other.code == code &&
             other.hostSlot == hostSlot &&
             other.status == status &&
-            listEquals(other.players, players);
+            _samePlayers(other.players, players);
     }
 
     @override
     int get hashCode => Object.hash(code, hostSlot, status, Object.hashAll(players));
+
+    static bool _samePlayers(List<PlayerInfo> a, List<PlayerInfo> b) {
+        if (a.length != b.length) {
+            return false;
+        }
+        for (var i = 0; i < a.length; i++) {
+            if (a[i] != b[i]) {
+                return false;
+            }
+        }
+        return true;
+    }
 
     @override
     String toString() => 'RoomState(code: $code, hostSlot: $hostSlot, status: ${status.name}, players: $players)';
