@@ -1,0 +1,88 @@
+import 'package:bomberman_multiplayer/network/connection/connection_status.dart';
+import 'package:bomberman_multiplayer/network/connection/server_connection.dart';
+import 'package:bomberman_multiplayer/network/protocol/protocol.dart';
+import 'package:bomberman_multiplayer/network/settings/network_settings.dart';
+import 'package:bomberman_multiplayer/network/settings/settings_store.dart';
+import 'package:bomberman_multiplayer/network/state/lobby_controller.dart';
+import 'package:bomberman_multiplayer/network/state/lobby_state.dart';
+import 'package:bomberman_multiplayer/network/state/network_providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+var _clientCounter = 0;
+
+final class E2eClient {
+    E2eClient(Uri url, {required this.name, String? clientId})
+        : clientId = clientId ?? 'e2e-${DateTime.now().microsecondsSinceEpoch}-${_clientCounter++}' {
+        container = ProviderContainer.test(
+            overrides: [
+                settingsStoreProvider.overrideWithValue(
+                    InMemorySettingsStore({
+                        NetworkSettings.clientIdKey: this.clientId,
+                        NetworkSettings.playerNameKey: name,
+                        NetworkSettings.serverUrlKey: url.toString(),
+                    }),
+                ),
+            ],
+        );
+        container.listen(lobbyProvider, (_, _) {});
+        container.listen(connectionStatusProvider, (_, _) {});
+    }
+
+    final String name;
+    final String clientId;
+    late final ProviderContainer container;
+    final List<ServerMessage> messages = [];
+
+    ServerConnection get connection => container.read(serverConnectionProvider)!;
+
+    LobbyState get lobby => container.read(lobbyProvider);
+
+    LobbyController get lobbyController => container.read(lobbyProvider.notifier);
+
+    ConnectionStatus get status => container.read(connectionStatusProvider);
+
+    Future<void> start() async {
+        await container.read(networkConfigProvider.future);
+        connection.messages.listen(messages.add);
+        lobbyController.connect();
+        await waitUntil(() => status is Connected, '$name connected');
+    }
+}
+
+Future<void> waitUntil(
+    bool Function() condition,
+    String what, {
+    Duration timeout = const Duration(seconds: 10),
+}) async {
+    final deadline = DateTime.now().add(timeout);
+    while (!condition()) {
+        if (DateTime.now().isAfter(deadline)) {
+            fail('timed out waiting for: $what');
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+}
+
+Future<(E2eClient, E2eClient)> hostAndGuestInRoom(Uri url) async {
+    final host = E2eClient(url, name: 'Host');
+    final guest = E2eClient(url, name: 'Guest');
+    await host.start();
+    await guest.start();
+
+    host.lobbyController.createRoom();
+    await waitUntil(() => host.lobby.room != null, 'room created');
+    guest.lobbyController.joinRoom(host.lobby.room!.code.toLowerCase());
+    await waitUntil(() => host.lobby.room?.players.length == 2, 'guest seen by the host');
+    await waitUntil(() => guest.lobby.room != null, 'room seen by the guest');
+    return (host, guest);
+}
+
+Future<(E2eClient, E2eClient)> hostAndGuestInGame(Uri url, {int seed = 42}) async {
+    final (host, guest) = await hostAndGuestInRoom(url);
+    guest.lobbyController.setReady(true);
+    await waitUntil(() => host.lobby.canStart, 'guest ready');
+    host.lobbyController.startGame(seed);
+    await waitUntil(() => host.lobby.isPlaying && guest.lobby.isPlaying, 'game started');
+    return (host, guest);
+}
