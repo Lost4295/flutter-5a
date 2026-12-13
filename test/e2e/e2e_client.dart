@@ -1,5 +1,11 @@
+import 'dart:async';
+
+import 'package:bomberman_multiplayer/game_engine/contracts/game_simulation.dart';
+import 'package:bomberman_multiplayer/game_engine/fake/fake_game_simulation.dart';
 import 'package:bomberman_multiplayer/network/connection/connection_status.dart';
 import 'package:bomberman_multiplayer/network/connection/server_connection.dart';
+import 'package:bomberman_multiplayer/network/game/game_session.dart';
+import 'package:bomberman_multiplayer/network/game/host_session.dart';
 import 'package:bomberman_multiplayer/network/protocol/protocol.dart';
 import 'package:bomberman_multiplayer/network/settings/network_settings.dart';
 import 'package:bomberman_multiplayer/network/settings/settings_store.dart';
@@ -85,4 +91,31 @@ Future<(E2eClient, E2eClient)> hostAndGuestInGame(Uri url, {int seed = 42}) asyn
     host.lobbyController.startGame(seed);
     await waitUntil(() => host.lobby.isPlaying && guest.lobby.isPlaying, 'game started');
     return (host, guest);
+}
+
+void runEveryFrame(GameSession session) {
+    final clock = Stopwatch()..start();
+    var last = clock.elapsedMicroseconds;
+    final timer = Timer.periodic(const Duration(milliseconds: 16), (_) {
+        final now = clock.elapsedMicroseconds;
+        session.advance((now - last) / Duration.microsecondsPerSecond);
+        last = now;
+    });
+    addTearDown(timer.cancel);
+}
+
+HostSession startHostSession(E2eClient host) {
+    final game = host.lobby.game!;
+    final simulation = FakeGameSimulation(
+        GameSetup(
+            seed: game.seed,
+            players: [for (final slot in game.slots) PlayerSlot(playerId: slot, spawnIndex: slot)],
+        ),
+        crateDensity: 0,
+    );
+    final session = HostSession(connection: host.connection, simulation: simulation, localPlayerId: game.mySlot);
+
+    addTearDown(session.dispose);
+    runEveryFrame(session);
+    return session;
 }
