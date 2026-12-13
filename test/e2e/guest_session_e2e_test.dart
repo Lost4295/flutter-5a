@@ -2,8 +2,8 @@ import 'package:bomberman_multiplayer/game_engine/contracts/game_simulation.dart
 import 'package:bomberman_multiplayer/network/game/guest_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'e2e_client.dart';
-import 'server_process.dart';
+import './e2e_client.dart';
+import './server_process.dart';
 
 PlayerView playerIn(GameView view, int id) => view.players.firstWhere((player) => player.id == id);
 
