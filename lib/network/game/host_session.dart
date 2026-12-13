@@ -38,6 +38,9 @@ final class HostSession implements GameSession {
     bool _finished = false;
 
     @override
+    bool get isReady => true;
+
+    @override
     GameView get view => simulation.view;
 
     @override

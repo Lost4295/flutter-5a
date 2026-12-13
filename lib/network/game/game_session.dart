@@ -1,6 +1,8 @@
 import '../../game_engine/contracts/game_simulation.dart';
 
 abstract interface class GameSession {
+    bool get isReady;
+
     GameView get view;
 
     int get localPlayerId;
