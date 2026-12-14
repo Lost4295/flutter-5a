@@ -1,30 +1,35 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
+import 'package:bomberman_multiplayer/app/bomberman_app.dart';
+import 'package:bomberman_multiplayer/network/settings/network_settings.dart';
+import 'package:bomberman_multiplayer/network/settings/settings_store.dart';
+import 'package:bomberman_multiplayer/network/state/network_providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
-import 'package:bomberman_multiplayer/main.dart';
+import 'network/connection/fake_transport.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+    testWidgets('opens on the lobby and starts connecting to the server', (tester) async {
+        final transports = FakeTransportFactory();
+        await tester.pumpWidget(
+            ProviderScope(
+                overrides: [
+                    settingsStoreProvider.overrideWithValue(
+                        InMemorySettingsStore({NetworkSettings.playerNameKey: 'Brice'}),
+                    ),
+                    transportFactoryProvider.overrideWithValue(transports.call),
+                ],
+                child: const BombermanApp(),
+            ),
+        );
+        await tester.pump();
+        await tester.pump();
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+        expect(find.text('Créer un salon'), findsOneWidget);
+        expect(find.textContaining('Je suis Brice'), findsOneWidget);
+        expect(find.text('Connexion…'), findsOneWidget);
+        expect(transports.created, hasLength(1));
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
-  });
+        await tester.pumpWidget(const SizedBox());
+    });
 }
