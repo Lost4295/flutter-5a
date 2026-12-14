@@ -36,6 +36,7 @@ final class HostSession implements GameSession {
     double _accumulator = 0;
     int _stepsSinceSnapshot = 0;
     bool _finished = false;
+    bool _disposed = false;
 
     @override
     bool get isReady => true;
@@ -54,14 +55,14 @@ final class HostSession implements GameSession {
 
     @override
     void sendCommand(PlayerCommand command) {
-        if (!_finished) {
+        if (!_finished && !_disposed) {
             simulation.apply(localPlayerId, command);
         }
     }
 
     @override
     void advance(double elapsedSeconds) {
-        if (_finished) {
+        if (_finished || _disposed) {
             return;
         }
         _accumulator += min(elapsedSeconds, maxFrameTime);
@@ -74,6 +75,10 @@ final class HostSession implements GameSession {
 
     @override
     Future<void> dispose() async {
+        if (_disposed) {
+            return;
+        }
+        _disposed = true;
         await _subscription.cancel();
         await _eventController.close();
     }

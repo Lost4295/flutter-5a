@@ -50,6 +50,7 @@ final class GuestSession implements GameSession {
     double _playbackTime = 0;
     int _sequence = 0;
     MoveCommand? _lastMove;
+    bool _disposed = false;
 
     @override
     bool get isReady => _view != null;
@@ -76,6 +77,9 @@ final class GuestSession implements GameSession {
 
     @override
     void sendCommand(PlayerCommand command) {
+        if (_disposed) {
+            return;
+        }
         if (command is MoveCommand) {
             final lastMove = _lastMove;
             if (lastMove != null && lastMove.direction == command.direction) {
@@ -107,6 +111,10 @@ final class GuestSession implements GameSession {
 
     @override
     Future<void> dispose() async {
+        if (_disposed) {
+            return;
+        }
+        _disposed = true;
         await _subscription.cancel();
         await _eventController.close();
     }
@@ -158,7 +166,9 @@ final class GuestSession implements GameSession {
             final snapshot = _buffer[i];
             if (!snapshot.eventsEmitted && snapshot.time <= _playbackTime) {
                 snapshot.eventsEmitted = true;
-                snapshot.events.forEach(_eventController.add);
+                if (!_disposed) {
+                    snapshot.events.forEach(_eventController.add);
+                }
             }
         }
         _buffer.removeWhere((snapshot) => snapshot.eventsEmitted && snapshot != from && snapshot.time < from.time);
