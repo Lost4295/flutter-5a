@@ -13,12 +13,13 @@ import 'package:bomberman_multiplayer/network/state/lobby_controller.dart';
 import 'package:bomberman_multiplayer/network/state/lobby_state.dart';
 import 'package:bomberman_multiplayer/network/state/network_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 var _clientCounter = 0;
 
 final class E2eClient {
-    E2eClient(Uri url, {required this.name, String? clientId})
+    E2eClient(Uri url, {required this.name, String? clientId, List<Override> overrides = const []})
         : clientId = clientId ?? 'e2e-${DateTime.now().microsecondsSinceEpoch}-${_clientCounter++}' {
         container = ProviderContainer.test(
             overrides: [
@@ -29,6 +30,7 @@ final class E2eClient {
                         NetworkSettings.serverUrlKey: url.toString(),
                     }),
                 ),
+                ...overrides,
             ],
         );
         container.listen(lobbyProvider, (_, _) {});
@@ -70,9 +72,9 @@ Future<void> waitUntil(
     }
 }
 
-Future<(E2eClient, E2eClient)> hostAndGuestInRoom(Uri url) async {
-    final host = E2eClient(url, name: 'Host');
-    final guest = E2eClient(url, name: 'Guest');
+Future<(E2eClient, E2eClient)> hostAndGuestInRoom(Uri url, {List<Override> overrides = const []}) async {
+    final host = E2eClient(url, name: 'Host', overrides: overrides);
+    final guest = E2eClient(url, name: 'Guest', overrides: overrides);
     await host.start();
     await guest.start();
 
