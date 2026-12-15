@@ -2,7 +2,10 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/strings.dart';
 import '../../network/game/game_session.dart';
+import '../../network/protocol/protocol.dart';
+import '../../network/state/displayed_game_provider.dart';
 import '../../network/state/game_session_provider.dart';
 import '../../network/state/lobby_controller.dart';
 import '../../network/state/lobby_state.dart';
@@ -23,6 +26,7 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
     late final Ticker _ticker;
     late final KeyboardControls _controls;
     final _frame = ValueNotifier<int>(0);
+    final _ready = ValueNotifier<bool>(false);
     final _focusNode = FocusNode();
     Duration _lastElapsed = Duration.zero;
 
@@ -32,6 +36,7 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
     void initState() {
         super.initState();
         _controls = KeyboardControls(_session.sendCommand);
+        _ready.value = _session.isReady;
         _ticker = createTicker(_onTick)..start();
     }
 
@@ -39,6 +44,7 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
         final delta = elapsed - _lastElapsed;
         _lastElapsed = elapsed;
         _session.advance(delta.inMicroseconds / Duration.microsecondsPerSecond);
+        _ready.value = _session.isReady;
         _frame.value++;
     }
 
@@ -46,45 +52,81 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
     void dispose() {
         _ticker.dispose();
         _frame.dispose();
+        _ready.dispose();
         _focusNode.dispose();
         super.dispose();
     }
 
-    void _backToLobby() {
+    void _close() {
         ref.read(lobbyProvider.notifier).clearNotice();
-        Navigator.of(context).pop();
+        ref.read(displayedGameProvider.notifier).close();
     }
 
-    void _quit() {
-        _controls.releaseAll();
-        ref.read(lobbyProvider.notifier).leaveRoom();
-        Navigator.of(context).pop();
+    Future<void> _confirmQuit() async {
+        final quit = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+                title: const Text(Strings.quitGameTitle),
+                content: const Text(Strings.quitGameMessage),
+                actions: [
+                    TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text(Strings.cancel)),
+                    FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text(Strings.quit)),
+                ],
+            ),
+        );
+        if (quit ?? false) {
+            _controls.releaseAll();
+            ref.read(lobbyProvider.notifier).leaveRoom();
+            _close();
+        }
     }
 
     @override
     Widget build(BuildContext context) {
-        final sessionRunning = ref.watch(gameSessionProvider.select((session) => identical(session, _session)));
+        final running = ref.watch(gameSessionProvider.select((session) => identical(session, _session)));
         final notice = ref.watch(lobbyProvider.select((state) => state.notice));
+        final finished = !running || notice is GameFinished;
 
-        return Focus(
-            focusNode: _focusNode,
-            autofocus: true,
-            onKeyEvent: (_, event) => _controls.handle(event) ? KeyEventResult.handled : KeyEventResult.ignored,
-            child: Scaffold(
-                backgroundColor: Colors.black,
-                body: Stack(
-                    children: [
-                        Positioned.fill(
-                            child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: _focusNode.requestFocus,
-                                child: CustomPaint(painter: SimpleGamePainter(session: _session, repaint: _frame)),
+        return PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+                if (!didPop) {
+                    finished ? _close() : _confirmQuit();
+                }
+            },
+            child: Focus(
+                focusNode: _focusNode,
+                autofocus: true,
+                onKeyEvent: (_, event) => _controls.handle(event) ? KeyEventResult.handled : KeyEventResult.ignored,
+                child: Scaffold(
+                    backgroundColor: Colors.black,
+                    body: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                            Positioned.fill(
+                                child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: _focusNode.requestFocus,
+                                    child: CustomPaint(painter: SimpleGamePainter(session: _session, repaint: _frame)),
+                                ),
                             ),
-                        ),
-                        Positioned(top: 8, left: 8, right: 8, child: _Hud(session: _session, onQuit: _quit)),
-                        if (!sessionRunning || notice is GameFinished)
-                            _EndOverlay(notice: notice, onBack: _backToLobby),
-                    ],
+                            ValueListenableBuilder<bool>(
+                                valueListenable: _ready,
+                                builder: (context, ready, _) => ready
+                                    ? const SizedBox.shrink()
+                                    : const Center(
+                                          child: Text(Strings.waitingForFirstFrame, style: TextStyle(color: Colors.white)),
+                                      ),
+                            ),
+                            Positioned(
+                                top: 8,
+                                left: 8,
+                                right: 8,
+                                child: SafeArea(child: _Hud(session: _session, onQuit: _confirmQuit)),
+                            ),
+                            if (finished) _EndOverlay(notice: notice, onClose: _close),
+                        ],
+                    ),
                 ),
             ),
         );
@@ -100,34 +142,33 @@ final class _Hud extends ConsumerWidget {
     @override
     Widget build(BuildContext context, WidgetRef ref) {
         final latency = ref.watch(latencyProvider);
-        final role = session.isHost ? 'Hôte' : 'Invité';
-        final ping = latency == null ? '-' : '${latency.inMilliseconds} ms';
 
         return Row(
             children: [
-                Chip(label: Text('$role · joueur ${session.localPlayerId + 1}')),
+                Chip(label: Text(Strings.role(isHost: session.isHost, slot: session.localPlayerId))),
                 const SizedBox(width: 8),
-                Chip(label: Text('Ping $ping')),
+                Chip(label: Text(Strings.ping(latency))),
                 const Spacer(),
-                TextButton.icon(onPressed: onQuit, icon: const Icon(Icons.logout), label: const Text('Quitter')),
+                FilledButton.tonalIcon(onPressed: onQuit, icon: const Icon(Icons.logout), label: const Text(Strings.quit)),
             ],
         );
     }
 }
 
-final class _EndOverlay extends StatelessWidget {
-    const _EndOverlay({required this.notice, required this.onBack});
+final class _EndOverlay extends ConsumerWidget {
+    const _EndOverlay({required this.notice, required this.onClose});
 
     final LobbyNotice? notice;
-    final VoidCallback onBack;
+    final VoidCallback onClose;
 
     @override
-    Widget build(BuildContext context) {
+    Widget build(BuildContext context, WidgetRef ref) {
+        final room = ref.watch(lobbyProvider.select((state) => state.room));
         final title = switch (notice) {
-            GameFinished(isDraw: true) => 'Égalité',
-            GameFinished(youWon: true) => 'Victoire !',
-            GameFinished(:final winnerSlot) => 'Victoire du joueur ${winnerSlot! + 1}',
-            _ => 'Partie interrompue',
+            GameFinished(isDraw: true) => Strings.draw,
+            GameFinished(youWon: true) => Strings.youWon,
+            GameFinished(:final winnerSlot) => Strings.winnerIs(_nameOf(room, winnerSlot!)),
+            _ => Strings.gameInterrupted,
         };
 
         return ColoredBox(
@@ -141,7 +182,10 @@ final class _EndOverlay extends StatelessWidget {
                             children: [
                                 Text(title, style: Theme.of(context).textTheme.headlineMedium),
                                 const SizedBox(height: 16),
-                                FilledButton(onPressed: onBack, child: const Text('Retour au lobby')),
+                                FilledButton(
+                                    onPressed: onClose,
+                                    child: Text(room == null ? Strings.backToHome : Strings.backToRoom),
+                                ),
                             ],
                         ),
                     ),
@@ -149,4 +193,6 @@ final class _EndOverlay extends StatelessWidget {
             ),
         );
     }
+
+    static String _nameOf(RoomState? room, int slot) => room?.playerAt(slot)?.name ?? Strings.playerNumber(slot);
 }
