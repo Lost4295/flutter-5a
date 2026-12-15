@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../features/dev_lobby/dev_lobby_screen.dart';
+import 'app_flow.dart';
+import 'strings.dart';
 
 final class BombermanApp extends StatelessWidget {
     const BombermanApp({super.key, this.profile});
@@ -10,11 +11,11 @@ final class BombermanApp extends StatelessWidget {
     @override
     Widget build(BuildContext context) {
         return MaterialApp(
-            title: profile == null ? 'Bomberman' : 'Bomberman ($profile)',
+            title: profile == null ? Strings.appTitle : '${Strings.appTitle} ($profile)',
             debugShowCheckedModeBanner: false,
             theme: ThemeData(colorSchemeSeed: Colors.deepOrange, brightness: Brightness.light),
             darkTheme: ThemeData(colorSchemeSeed: Colors.deepOrange, brightness: Brightness.dark),
-            home: const DevLobbyScreen(),
+            home: const AppFlow(),
         );
     }
 }
