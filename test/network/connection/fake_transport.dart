@@ -64,12 +64,14 @@ final class FakeTransport implements Transport {
 
 final class FakeTransportFactory {
     final List<FakeTransport> created = [];
+    final List<Uri> urls = [];
 
     FakeTransport get last => created.last;
 
     Transport call(Uri url) {
         final transport = FakeTransport();
         created.add(transport);
+        urls.add(url);
         return transport;
     }
 }
