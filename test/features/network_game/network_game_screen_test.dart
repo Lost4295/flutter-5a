@@ -1,3 +1,4 @@
+import 'package:bomberman_multiplayer/app/strings.dart';
 import 'package:bomberman_multiplayer/features/network_game/network_game_screen.dart';
 import 'package:bomberman_multiplayer/game_engine/contracts/game_simulation.dart';
 import 'package:bomberman_multiplayer/game_engine/fake/fake_game_simulation.dart';
@@ -64,7 +65,7 @@ void main() {
         await playFrames(tester, 60);
 
         expect(find.byType(CustomPaint), findsWidgets);
-        expect(find.text('Hôte · joueur 1'), findsOneWidget);
+        expect(find.text(Strings.role(isHost: true, slot: 0)), findsOneWidget);
         expect(session.view.tick, inInclusiveRange(55, 60));
         await tester.pumpWidget(const SizedBox());
     });
@@ -94,12 +95,27 @@ void main() {
         await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('offers to go back to the lobby when the game stops', (tester) async {
+    testWidgets('offers to go back home when the game stops outside of a room', (tester) async {
         final session = offlineHostSession();
         await showGame(tester, session, running: false);
 
-        expect(find.text('Partie interrompue'), findsOneWidget);
-        expect(find.text('Retour au lobby'), findsOneWidget);
+        expect(find.text(Strings.gameInterrupted), findsOneWidget);
+        expect(find.text(Strings.backToHome), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('keeps the quit button reachable once the first frame is drawn', (tester) async {
+        final session = offlineHostSession();
+        await showGame(tester, session);
+        await playFrames(tester, 10);
+
+        await tester.tap(find.text(Strings.quit));
+        await playFrames(tester, 30);
+
+        expect(find.text(Strings.quitGameTitle), findsOneWidget);
+        await tester.tap(find.text(Strings.cancel));
+        await playFrames(tester, 30);
+        expect(find.text(Strings.quitGameTitle), findsNothing);
         await tester.pumpWidget(const SizedBox());
     });
 }
