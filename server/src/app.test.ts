@@ -6,13 +6,19 @@ import { CloseCode } from "./connection.js";
 import { silentLogger } from "./testing/fakes.js";
 import { BotClient } from "./tools/bot-client.js";
 
+const GRACE_MS = 200;
+
 describe("server over real WebSocket connections", () => {
     let server: RunningServer;
     let url: string;
     const openClients: BotClient[] = [];
 
     before(async () => {
-        server = await startServer({ port: 0, logger: silentLogger });
+        server = await startServer({
+            port: 0,
+            logger: silentLogger,
+            reconnectGraceMs: GRACE_MS,
+        });
         url = `ws://127.0.0.1:${server.port}`;
     });
 
@@ -82,13 +88,64 @@ describe("server over real WebSocket connections", () => {
         }
     });
 
-    it("closes the room for the guests when the host disconnects during a game", async () => {
+    it("closes the room for the guests when the host does not come back", async () => {
         const [host, guest] = await startGameWith(["host-b", "guest-b"]);
 
         await host!.close();
 
+        const offline = await guest!.waitFor("room_state", (state) => {
+            const players = state.players as { connected: boolean }[];
+            return players[0]?.connected === false;
+        });
+        assert.equal(offline.status, "playing");
         const error = await guest!.waitFor("error");
         assert.equal(error.code, "ROOM_CLOSED");
+    });
+
+    it("lets a guest come back into a running game", async () => {
+        const [host, guest] = await startGameWith(["host-c", "guest-c"]);
+
+        await guest!.close();
+        await host!.waitFor("room_state", (state) => {
+            const players = state.players as { connected: boolean }[];
+            return players[1]?.connected === false;
+        });
+
+        const back = await connect("guest-c");
+        const welcome = await back.hello("guest-c-id");
+        assert.equal((welcome.room as { status: string }).status, "playing");
+        await host!.waitFor("room_state", (state) => {
+            const players = state.players as { connected: boolean }[];
+            return players[1]?.connected === true;
+        });
+
+        back.send({ t: "input", seq: 1, cmd: { k: "bomb" } });
+        const input = await host!.waitFor("input");
+        assert.equal(input.slot, 1);
+    });
+
+    it("drops a connection that stays silent", async () => {
+        const quietServer = await startServer({
+            port: 0,
+            logger: silentLogger,
+            idleTimeoutMs: 300,
+        });
+        try {
+            const client = await BotClient.connect(`ws://127.0.0.1:${quietServer.port}`, "silent");
+            const talker = await BotClient.connect(`ws://127.0.0.1:${quietServer.port}`, "talker");
+            const keepAlive = setInterval(() => talker.send({ t: "ping", ts: 0 }), 100);
+
+            const event = await client.closed;
+            assert.equal(event.code, 1006);
+
+            await new Promise((resolve) => setTimeout(resolve, 200));
+            clearInterval(keepAlive);
+            talker.send({ t: "ping", ts: 1 });
+            await talker.waitFor("pong", (pong) => pong.ts === 1);
+            await talker.close();
+        } finally {
+            await quietServer.close();
+        }
     });
 
     it("closes the previous connection when the same client reconnects", async () => {
