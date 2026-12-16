@@ -4,6 +4,7 @@ import 'package:bomberman_multiplayer/game_engine/contracts/game_simulation.dart
 import 'package:bomberman_multiplayer/game_engine/fake/fake_game_simulation.dart';
 import 'package:bomberman_multiplayer/network/connection/connection_status.dart';
 import 'package:bomberman_multiplayer/network/connection/server_connection.dart';
+import 'package:bomberman_multiplayer/network/connection/transport.dart';
 import 'package:bomberman_multiplayer/network/game/game_session.dart';
 import 'package:bomberman_multiplayer/network/game/host_session.dart';
 import 'package:bomberman_multiplayer/network/protocol/protocol.dart';
@@ -30,6 +31,11 @@ final class E2eClient {
                         NetworkSettings.serverUrlKey: url.toString(),
                     }),
                 ),
+                transportFactoryProvider.overrideWithValue((url) {
+                    final transport = WebSocketTransport(url);
+                    transports.add(transport);
+                    return transport;
+                }),
                 ...overrides,
             ],
         );
@@ -41,6 +47,7 @@ final class E2eClient {
     final String clientId;
     late final ProviderContainer container;
     final List<ServerMessage> messages = [];
+    final List<Transport> transports = [];
 
     ServerConnection get connection => container.read(serverConnectionProvider)!;
 
@@ -56,6 +63,10 @@ final class E2eClient {
         lobbyController.connect();
         await waitUntil(() => status is Connected, '$name connected');
     }
+
+    Future<void> dropNetwork() => transports.last.close();
+
+    void shutDown() => container.dispose();
 }
 
 Future<void> waitUntil(
