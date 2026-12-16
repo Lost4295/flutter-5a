@@ -59,6 +59,20 @@ void main() {
         expect(session!.localPlayerId, 1);
     });
 
+    test('follows the host again after the guest app was restarted during a game', () async {
+        final harness = NetworkTestHarness();
+        harness.container.listen(lobbyProvider, (_, _) {});
+        harness.container.listen(gameSessionProvider, (_, _) {});
+        final players = [playerJson(0, 'Host'), playerJson(1, 'Guest')];
+
+        await harness.connect(room: roomJson(yourSlot: 1, status: 'playing', players: players));
+
+        final session = harness.container.read(gameSessionProvider);
+        expect(session, isA<GuestSession>());
+        expect(session!.localPlayerId, 1);
+        expect(session.isReady, isFalse);
+    });
+
     test('keeps the same session while the room changes during the game', () async {
         final harness = await inGame(yourSlot: 0);
         final session = harness.container.read(gameSessionProvider);

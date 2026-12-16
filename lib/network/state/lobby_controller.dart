@@ -29,6 +29,18 @@ final class LobbyController extends Notifier<LobbyState> {
 
     void connect() => ref.read(serverConnectionProvider)?.connect();
 
+    void resume() {
+        final connection = ref.read(serverConnectionProvider);
+        switch (connection?.status) {
+            case WaitingToReconnect():
+                connection!.reconnectNow();
+            case ConnectionStopped(reason: StopReason.unreachable):
+                connection!.connect();
+            default:
+                break;
+        }
+    }
+
     bool createRoom() => _send(const CreateRoom());
 
     bool joinRoom(String input) {
@@ -57,7 +69,7 @@ final class LobbyController extends Notifier<LobbyState> {
     void _onMessage(ServerMessage message) {
         switch (message) {
             case Welcome(room: final RoomState room):
-                _showRoom(room);
+                _onWelcomeBack(room);
             case Welcome(room: null) when state.room != null:
                 state = const LobbyState(notice: RoomLost());
             case RoomUpdate(:final room):
@@ -90,6 +102,29 @@ final class LobbyController extends Notifier<LobbyState> {
                 state = LobbyState(room: state.room, game: state.game, notice: ServerRefused(code));
             default:
                 break;
+        }
+    }
+
+    void _onWelcomeBack(RoomState room) {
+        final playing = room.status == RoomStatus.playing;
+        final game = state.game;
+        if (playing && game == null && room.isHost) {
+            _send(const LeaveRoom());
+            state = const LobbyState(notice: GameNotResumed());
+        } else if (playing && game == null) {
+            state = LobbyState(
+                room: room,
+                notice: state.notice,
+                game: ActiveGame.rejoined(
+                    slots: [for (final player in room.players) player.slot],
+                    mySlot: room.yourSlot,
+                    hostSlot: room.hostSlot,
+                ),
+            );
+        } else if (!playing && game != null) {
+            state = LobbyState(room: room, notice: const GameEndedWhileAway());
+        } else {
+            _showRoom(room);
         }
     }
 

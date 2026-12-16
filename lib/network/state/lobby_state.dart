@@ -17,12 +17,17 @@ final class ActiveGame {
         required this.slots,
         required this.mySlot,
         required this.hostSlot,
-    });
+    }) : rejoined = false;
+
+    const ActiveGame.rejoined({required this.slots, required this.mySlot, required this.hostSlot})
+        : seed = 0,
+          rejoined = true;
 
     final int seed;
     final List<int> slots;
     final int mySlot;
     final int hostSlot;
+    final bool rejoined;
 
     bool get isHost => mySlot == hostSlot;
 }
@@ -45,6 +50,14 @@ final class ConnectionLost extends LobbyNotice {
     const ConnectionLost(this.reason);
 
     final StopReason reason;
+}
+
+final class GameNotResumed extends LobbyNotice {
+    const GameNotResumed();
+}
+
+final class GameEndedWhileAway extends LobbyNotice {
+    const GameEndedWhileAway();
 }
 
 final class GameFinished extends LobbyNotice {

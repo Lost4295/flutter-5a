@@ -265,4 +265,87 @@ void main() {
             );
         });
     });
+
+    group('coming back after a disconnection', () {
+        final players = [playerJson(0, 'Alice'), playerJson(1, 'Brice', ready: true)];
+
+        test('rejoins a running game as a guest after a restart', () async {
+            final harness = await connectedHarness(room: roomJson(yourSlot: 1, status: 'playing', players: players));
+
+            final game = lobbyOf(harness).game;
+            expect(game, isNotNull);
+            expect(game!.rejoined, isTrue);
+            expect(game.isHost, isFalse);
+            expect(game.mySlot, 1);
+            expect(game.slots, [0, 1]);
+        });
+
+        test('leaves a running game it can no longer host after a restart', () async {
+            final harness = await connectedHarness(room: roomJson(status: 'playing', players: players));
+
+            expect(harness.transport.sentTypes.last, 'leave_room');
+            expect(lobbyOf(harness).room, isNull);
+            expect(lobbyOf(harness).game, isNull);
+            expect(lobbyOf(harness).notice, isA<GameNotResumed>());
+        });
+
+        test('keeps its own game when the welcome says it is still running', () async {
+            final harness = await connectedHarness();
+            await harness.receive({'t': 'room_state', ...roomJson(players: players)});
+            await harness.receive({'t': 'game_started', 'seed': 42, 'slots': [0, 1]});
+            final game = lobbyOf(harness).game;
+
+            await harness.receive({
+                't': 'welcome',
+                'clientId': testClientId,
+                'room': roomJson(status: 'playing', players: players),
+            });
+
+            expect(lobbyOf(harness).game, same(game));
+            expect(harness.transport.sentTypes, isNot(contains('leave_room')));
+        });
+
+        test('reports a game that ended while away', () async {
+            final harness = await connectedHarness();
+            await harness.receive({'t': 'room_state', ...roomJson(yourSlot: 1, players: players)});
+            await harness.receive({'t': 'game_started', 'seed': 42, 'slots': [0, 1]});
+
+            await harness.receive({'t': 'welcome', 'clientId': testClientId, 'room': roomJson(yourSlot: 1, players: players)});
+
+            expect(lobbyOf(harness).game, isNull);
+            expect(lobbyOf(harness).room, isNotNull);
+            expect(lobbyOf(harness).notice, isA<GameEndedWhileAway>());
+        });
+
+        test('retries at once when the app comes back while waiting to reconnect', () async {
+            final harness = await connectedHarness();
+            harness.transport.closeFromServer(1006);
+            await settle();
+            expect(harness.connection.status, isA<WaitingToReconnect>());
+
+            controllerOf(harness).resume();
+
+            expect(harness.transports.created, hasLength(2));
+            expect(harness.connection.status, isA<Connecting>());
+        });
+
+        test('does not take the place back from another device', () async {
+            final harness = await connectedHarness();
+            harness.transport.closeFromServer(closeCodeReplaced);
+            await settle();
+
+            controllerOf(harness).resume();
+
+            expect(harness.transports.created, hasLength(1));
+        });
+
+        test('does nothing when the connection is fine', () async {
+            final harness = await connectedHarness();
+
+            controllerOf(harness).resume();
+
+            expect(harness.transports.created, hasLength(1));
+            expect(harness.connection.isConnected, isTrue);
+        });
+    });
 }

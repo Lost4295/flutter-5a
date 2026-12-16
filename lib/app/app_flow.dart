@@ -22,15 +22,23 @@ final class AppFlow extends ConsumerStatefulWidget {
 
 final class _AppFlowState extends ConsumerState<AppFlow> {
     final _navigatorKey = GlobalKey<NavigatorState>();
+    late final AppLifecycleListener _lifecycle;
 
     @override
     void initState() {
         super.initState();
+        _lifecycle = AppLifecycleListener(onResume: () => ref.read(lobbyProvider.notifier).resume());
         ref.listenManual<ServerConnection?>(
             serverConnectionProvider,
             (_, connection) => connection?.connect(),
             fireImmediately: true,
         );
+    }
+
+    @override
+    void dispose() {
+        _lifecycle.dispose();
+        super.dispose();
     }
 
     void _onPageRemoved(Page<Object?> page) {
