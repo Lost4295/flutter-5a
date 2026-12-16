@@ -6,6 +6,8 @@ final _listeningPattern = RegExp(r'listening on port (\d+)');
 
 final serverDirectory = Directory('server');
 
+const e2eReconnectGrace = Duration(seconds: 1);
+
 String? missingServerReason() {
     if (!File('${serverDirectory.path}/package.json').existsSync()) {
         return 'server/ not found: run the tests from the project root';
@@ -25,12 +27,12 @@ final class ServerProcess {
 
     Uri get url => Uri.parse('ws://127.0.0.1:$port');
 
-    static Future<ServerProcess> start({int port = 0}) async {
+    static Future<ServerProcess> start({int port = 0, Duration reconnectGrace = e2eReconnectGrace}) async {
         final process = await Process.start(
             'node',
             ['--import', 'tsx', 'src/index.ts'],
             workingDirectory: serverDirectory.path,
-            environment: {'PORT': '$port'},
+            environment: {'PORT': '$port', 'RECONNECT_GRACE_MS': '${reconnectGrace.inMilliseconds}'},
             runInShell: false,
         );
 

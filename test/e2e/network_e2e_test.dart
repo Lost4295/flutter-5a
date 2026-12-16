@@ -90,7 +90,7 @@ void main() {
             );
         });
 
-        test('closes the room for the guest when the host leaves during a game', () async {
+        test('closes the room for the guest when the host does not come back during a game', () async {
             final (host, guest) = await hostAndGuestInRoom(server.url);
             guest.lobbyController.setReady(true);
             await waitUntil(() => host.lobby.canStart, 'guest ready');
@@ -99,6 +99,8 @@ void main() {
 
             await host.connection.close();
 
+            await waitUntil(() => guest.lobby.room?.playerAt(0)?.connected == false, 'host shown offline');
+            expect(guest.lobby.isPlaying, isTrue);
             await waitUntil(() => guest.lobby.notice != null, 'room closed');
             expect(guest.lobby.notice, isA<ServerRefused>().having((n) => n.code, 'code', ServerErrorCode.roomClosed));
             expect(guest.lobby.room, isNull);
