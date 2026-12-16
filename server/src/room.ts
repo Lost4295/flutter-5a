@@ -11,14 +11,13 @@ export type RoomPlayer = {
 };
 
 export type JoinResult =
-    { ok: true; slot: number } |
-    { ok: false; code: "ROOM_FULL" | "GAME_IN_PROGRESS" };
+    { ok: true; slot: number } | { ok: false; code: "ROOM_FULL" | "GAME_IN_PROGRESS" };
 
 export type LeaveOutcome = "not_member" | "left" | "room_empty" | "host_left_game";
 
 export type StartResult =
-    { ok: true; slots: number[] } |
-    { ok: false; code: "NOT_HOST" | "GAME_IN_PROGRESS" | "NOT_ENOUGH_PLAYERS" | "NOT_READY" };
+    | { ok: true; slots: number[] }
+    | { ok: false; code: "NOT_HOST" | "GAME_IN_PROGRESS" | "NOT_ENOUGH_PLAYERS" | "NOT_READY" };
 
 export class Room {
     private readonly players: RoomPlayer[] = [];
@@ -28,7 +27,7 @@ export class Room {
     constructor(
         readonly code: string,
         hostClientId: string,
-        hostName: string
+        hostName: string,
     ) {
         this.hostClientId = hostClientId;
         this.players.push({ clientId: hostClientId, slot: 0, name: hostName, ready: false });
@@ -43,8 +42,8 @@ export class Room {
     }
 
     get hostId(): string {
-            return this.hostClientId;
-        }
+        return this.hostClientId;
+    }
 
     isHost(clientId: string): boolean {
         return this.hostClientId === clientId;
@@ -75,7 +74,23 @@ export class Room {
         return { ok: true, slot };
     }
 
-    leave(clientId: string): LeaveOutcome {
+    rename(clientId: string, name: string): boolean {
+        const player = this.find(clientId);
+        if (player === undefined || player.name === name) {
+            return false;
+        }
+        player.name = name;
+        return true;
+    }
+
+    markOffline(clientId: string): void {
+        const player = this.find(clientId);
+        if (player !== undefined && !this.isPlaying) {
+            player.ready = false;
+        }
+    }
+
+    leave(clientId: string, canHost: (clientId: string) => boolean = () => true): LeaveOutcome {
         const index = this.players.findIndex((player) => player.clientId === clientId);
         if (index === -1) {
             return "not_member";
@@ -88,10 +103,12 @@ export class Room {
         }
 
         if (this.isHost(clientId)) {
-            this.hostClientId = this.players[0]!.clientId;
             if (this.isPlaying) {
                 return "host_left_game";
             }
+            const nextHost =
+                this.players.find((player) => canHost(player.clientId)) ?? this.players[0]!;
+            this.hostClientId = nextHost.clientId;
         }
 
         return "left";
@@ -111,21 +128,17 @@ export class Room {
         if (!this.isHost(clientId)) {
             return { ok: false, code: "NOT_HOST" };
         }
-
         if (this.isPlaying) {
             return { ok: false, code: "GAME_IN_PROGRESS" };
         }
-
         if (this.players.length < MIN_PLAYERS_TO_START) {
             return { ok: false, code: "NOT_ENOUGH_PLAYERS" };
         }
-
         const everyGuestReady = this.players.every(
-            (player) => player.ready || this.isHost(player.clientId)
+            (player) => player.ready || this.isHost(player.clientId),
         );
-
         if (!everyGuestReady) {
-            return { ok: false, code: "NOT_READY"};
+            return { ok: false, code: "NOT_READY" };
         }
 
         this.status = "playing";
@@ -153,8 +166,8 @@ export class Room {
                 slot: player.slot,
                 name: player.name,
                 ready: player.ready,
-                connected: isConnected(player.clientId)
-            }))
+                connected: isConnected(player.clientId),
+            })),
         };
     }
 
@@ -168,7 +181,6 @@ export class Room {
                 return slot;
             }
         }
-
         return undefined;
     }
 }

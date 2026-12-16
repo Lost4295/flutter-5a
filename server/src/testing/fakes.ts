@@ -1,5 +1,5 @@
 import type { Connection } from "../connection.js";
-import type { GameServer, Logger } from "../game-server.js";
+import type { GameServer, Logger, Timers } from "../game-server.js";
 import { PROTOCOL_VERSION, type ServerMessage } from "../protocol.js";
 
 export class FakeConnection implements Connection {
@@ -78,4 +78,42 @@ export function connectClient(
 
 export function sendTo(server: GameServer, connection: FakeConnection, message: object): void {
     server.handleMessage(connection, JSON.stringify(message));
+}
+
+type ScheduledCall = { id: number; at: number; callback: () => void };
+
+export class FakeTimers implements Timers {
+    private now = 0;
+    private nextId = 1;
+    private scheduled: ScheduledCall[] = [];
+
+    get pending(): number {
+        return this.scheduled.length;
+    }
+
+    setTimeout(callback: () => void, delayMs: number): unknown {
+        const call = { id: this.nextId++, at: this.now + delayMs, callback };
+        this.scheduled.push(call);
+        return call.id;
+    }
+
+    clearTimeout(handle: unknown): void {
+        this.scheduled = this.scheduled.filter((call) => call.id !== handle);
+    }
+
+    advance(ms: number): void {
+        const target = this.now + ms;
+        for (;;) {
+            const due = this.scheduled
+                .filter((call) => call.at <= target)
+                .sort((a, b) => a.at - b.at || a.id - b.id)[0];
+            if (due === undefined) {
+                break;
+            }
+            this.scheduled = this.scheduled.filter((call) => call !== due);
+            this.now = due.at;
+            due.callback();
+        }
+        this.now = target;
+    }
 }
