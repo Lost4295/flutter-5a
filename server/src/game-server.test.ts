@@ -6,6 +6,7 @@ import { GameServer } from "./game-server.js";
 import { PROTOCOL_VERSION } from "./protocol.js";
 import {
     FakeConnection,
+    FakeTimers,
     connectClient,
     helloMessage,
     letterIndexRandom,
@@ -14,11 +15,20 @@ import {
     silentLogger,
 } from "./testing/fakes.js";
 
+const GRACE_MS = 30_000;
+
 describe("GameServer", () => {
     let server: GameServer;
+    let timers: FakeTimers;
 
     beforeEach(() => {
-        server = new GameServer({ logger: silentLogger, random: sequentialRandom() });
+        timers = new FakeTimers();
+        server = new GameServer({
+            logger: silentLogger,
+            random: sequentialRandom(),
+            reconnectGraceMs: GRACE_MS,
+            timers,
+        });
     });
 
     describe("identification", () => {
@@ -235,24 +245,133 @@ describe("GameServer", () => {
             assert.equal(server.roomCount, 0);
         });
 
-        it("treats a disconnection in the lobby as leaving", () => {
+        it("keeps a disconnected player in the room as offline", () => {
             server.handleClose(bob);
 
+            const state = alice.messagesOfType("room_state").at(-1);
+            assert.deepEqual(
+                state?.players.map((player) => [player.name, player.connected]),
+                [
+                    ["Alice", true],
+                    ["Bob", false],
+                ],
+            );
+            assert.equal(server.awayCount, 1);
+        });
+
+        it("removes the player once the grace period is over", () => {
+            server.handleClose(bob);
+            alice.clear();
+
+            timers.advance(GRACE_MS - 1);
+            assert.equal(alice.sent.length, 0);
+
+            timers.advance(1);
             const state = alice.messagesOfType("room_state").at(-1);
             assert.deepEqual(
                 state?.players.map((player) => player.name),
                 ["Alice"],
             );
+            assert.equal(server.awayCount, 0);
         });
 
-        it("closes the room when the host disconnects during a game", () => {
+        it("gives the slot back when the player returns in time", () => {
+            server.handleClose(bob);
+            timers.advance(GRACE_MS / 2);
+            alice.clear();
+
+            const newBob = new FakeConnection();
+            server.handleConnection(newBob);
+            server.handleMessage(newBob, helloMessage("bob", "Bob"));
+
+            const welcome = newBob.messagesOfType("welcome")[0];
+            assert.equal(welcome?.room?.code, "ABCD");
+            assert.equal(welcome?.room?.yourSlot, 1);
+            assert.equal(newBob.messagesOfType("room_state").length, 0);
+            const state = alice.messagesOfType("room_state").at(-1);
+            assert.equal(state?.players[1]?.connected, true);
+
+            timers.advance(GRACE_MS);
+            assert.equal(server.awayCount, 0);
+            assert.equal(alice.messagesOfType("room_state").at(-1)?.players.length, 2);
+        });
+
+        it("clears the ready flag of a player who disconnects in the lobby", () => {
+            sendTo(server, bob, { t: "set_ready", ready: true });
+            server.handleClose(bob);
+
+            assert.equal(alice.messagesOfType("room_state").at(-1)?.players[1]?.ready, false);
+            sendTo(server, alice, { t: "start_game", seed: 1 });
+            assert.equal(alice.messagesOfType("error").at(-1)?.code, "NOT_READY");
+        });
+
+        it("gives the host role to a connected player", () => {
+            const carol = connectClient(server, "carol", "Carol");
+            sendTo(server, carol, { t: "join_room", code: "ABCD" });
+            server.handleClose(bob);
+
+            sendTo(server, alice, { t: "leave_room" });
+
+            assert.equal(carol.messagesOfType("room_state").at(-1)?.hostSlot, 2);
+        });
+
+        it("updates the name of a player who comes back with a new one", () => {
+            server.handleClose(bob);
+            alice.clear();
+
+            const newBob = new FakeConnection();
+            server.handleConnection(newBob);
+            server.handleMessage(newBob, helloMessage("bob", "Robert"));
+
+            assert.equal(alice.messagesOfType("room_state").at(-1)?.players[1]?.name, "Robert");
+        });
+
+        it("closes the room when the host does not come back during a game", () => {
             sendTo(server, bob, { t: "set_ready", ready: true });
             sendTo(server, alice, { t: "start_game", seed: 7 });
 
             server.handleClose(alice);
+            assert.equal(bob.messagesOfType("room_state").at(-1)?.players[0]?.connected, false);
+            assert.equal(server.roomCount, 1);
 
+            timers.advance(GRACE_MS);
             assert.equal(bob.messagesOfType("error").at(-1)?.code, "ROOM_CLOSED");
             assert.equal(server.roomCount, 0);
+        });
+
+        it("keeps the game running when the host comes back in time", () => {
+            sendTo(server, bob, { t: "set_ready", ready: true });
+            sendTo(server, alice, { t: "start_game", seed: 7 });
+            server.handleClose(alice);
+
+            const newAlice = new FakeConnection();
+            server.handleConnection(newAlice);
+            server.handleMessage(newAlice, helloMessage("alice", "Alice"));
+            timers.advance(GRACE_MS);
+
+            assert.equal(newAlice.messagesOfType("welcome")[0]?.room?.status, "playing");
+            assert.equal(bob.messagesOfType("error").length, 0);
+            sendTo(server, bob, { t: "input", seq: 1, cmd: { k: "move", d: "up" } });
+            assert.equal(newAlice.lastMessage()?.t, "input");
+        });
+
+        it("deletes the room when nobody comes back", () => {
+            server.handleClose(alice);
+            server.handleClose(bob);
+
+            timers.advance(GRACE_MS);
+
+            assert.equal(server.roomCount, 0);
+            assert.equal(server.awayCount, 0);
+        });
+
+        it("forgets the grace timers when disposed", () => {
+            server.handleClose(bob);
+
+            server.dispose();
+
+            assert.equal(server.awayCount, 0);
+            assert.equal(timers.pending, 0);
         });
 
         it("keeps the player in the room when the same client reconnects", () => {
@@ -443,6 +562,22 @@ describe("GameServer", () => {
         describe("guest disconnection", () => {
             it("tells the host so the player can be stopped", () => {
                 server.handleClose(carol);
+
+                const state = alice.messagesOfType("room_state").at(-1);
+                assert.equal(state?.status, "playing");
+                assert.deepEqual(
+                    state?.players.map((player) => [player.slot, player.connected]),
+                    [
+                        [0, true],
+                        [1, true],
+                        [2, false],
+                    ],
+                );
+            });
+
+            it("removes the player from the game after the grace period", () => {
+                server.handleClose(carol);
+                timers.advance(GRACE_MS);
 
                 const state = alice.messagesOfType("room_state").at(-1);
                 assert.equal(state?.status, "playing");
