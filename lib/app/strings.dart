@@ -40,11 +40,17 @@ abstract final class Strings {
     static const quitGameMessage = 'Vous quitterez aussi le salon.';
     static const cancel = 'Annuler';
     static const waitingForFirstFrame = 'En attente de l\'hôte…';
+    static const reconnecting = 'Connexion perdue, reconnexion…';
+    static const gamePausedForEveryone = 'La partie est en pause pour tout le monde';
+    static const hostAway = 'L\'hôte s\'est déconnecté';
+    static const hostAwayHint = 'En attente de son retour…';
     static const draw = 'Égalité';
     static const youWon = 'Victoire !';
     static const gameInterrupted = 'Partie interrompue';
     static const backToRoom = 'Retour au salon';
     static const backToHome = 'Retour à l\'accueil';
+    static const gameEndedWhileAway = 'Partie terminée pendant votre absence';
+    static const gameNotResumed = 'Votre partie en cours n\'a pas pu reprendre après le redémarrage de l\'application';
 
     static const playerName = 'Pseudo';
     static const serverAddress = 'Adresse du serveur';
@@ -59,6 +65,8 @@ abstract final class Strings {
     static String playerNumber(int slot) => 'Joueur ${slot + 1}';
 
     static String winnerIs(String name) => 'Victoire de $name';
+
+    static String playerOffline(String name) => '$name hors ligne';
 
     static String role({required bool isHost, required int slot}) {
         return '${isHost ? 'Hôte' : 'Invité'} · ${playerNumber(slot)}';
@@ -105,6 +113,8 @@ abstract final class Strings {
             ServerRefused(:final code) => serverError(code),
             RoomLost() => 'La partie n\'existe plus (le serveur a redémarré ?)',
             ConnectionLost(:final reason) => connectionStatus(ConnectionStopped(reason)),
+            GameNotResumed() => gameNotResumed,
+            GameEndedWhileAway() => null,
             GameFinished() => null,
         };
     }

@@ -56,6 +56,17 @@ final class FakeServerApp {
         await tester.pump();
     }
 
+    Future<void> dropConnection() async {
+        transport.closeFromServer(1006);
+        await tester.pump();
+        await tester.pump();
+    }
+
+    Future<void> reconnect({Map<String, Object?>? room}) async {
+        await tester.pump(const Duration(milliseconds: 500));
+        await welcome(room: room == null ? null : ({...room}..remove('t')));
+    }
+
     Future<void> receive(Map<String, Object?> message) async {
         transport.receive(message);
         await tester.pump();
