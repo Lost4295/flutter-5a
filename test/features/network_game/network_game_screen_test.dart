@@ -15,13 +15,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../network/connection/fake_transport.dart';
 
-HostSession offlineHostSession() {
+Future<HostSession> connectedHostSession(WidgetTester tester) async {
     final transports = FakeTransportFactory();
     final connection = ServerConnection(
         url: Uri.parse('ws://test'),
         hello: () => const Hello(clientId: 'host', name: 'Host'),
         transportFactory: transports.call,
-    );
+    )..connect();
+    addTearDown(connection.dispose);
+    transports.last.open();
+    await tester.pump();
+    transports.last.welcome('host');
+    await tester.pump();
     return HostSession(
         connection: connection,
         simulation: FakeGameSimulation(
@@ -59,7 +64,7 @@ Offset hostPosition(HostSession session) => session.view.players.first.position;
 
 void main() {
     testWidgets('draws the game and makes it advance at every frame', (tester) async {
-        final session = offlineHostSession();
+        final session = await connectedHostSession(tester);
         await showGame(tester, session);
 
         await playFrames(tester, 60);
@@ -71,7 +76,7 @@ void main() {
     });
 
     testWidgets('moves the local player with the arrow keys', (tester) async {
-        final session = offlineHostSession();
+        final session = await connectedHostSession(tester);
         await showGame(tester, session);
 
         await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowDown);
@@ -85,7 +90,7 @@ void main() {
     });
 
     testWidgets('places a bomb with the space bar', (tester) async {
-        final session = offlineHostSession();
+        final session = await connectedHostSession(tester);
         await showGame(tester, session);
 
         await tester.sendKeyEvent(LogicalKeyboardKey.space);
@@ -96,7 +101,7 @@ void main() {
     });
 
     testWidgets('offers to go back home when the game stops outside of a room', (tester) async {
-        final session = offlineHostSession();
+        final session = await connectedHostSession(tester);
         await showGame(tester, session, running: false);
 
         expect(find.text(Strings.gameInterrupted), findsOneWidget);
@@ -105,7 +110,7 @@ void main() {
     });
 
     testWidgets('keeps the quit button reachable once the first frame is drawn', (tester) async {
-        final session = offlineHostSession();
+        final session = await connectedHostSession(tester);
         await showGame(tester, session);
         await playFrames(tester, 10);
 
