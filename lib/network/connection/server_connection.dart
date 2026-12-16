@@ -63,6 +63,14 @@ final class ServerConnection {
         _open();
     }
 
+    void reconnectNow() {
+        if (!_wanted || _status is! WaitingToReconnect) {
+            return;
+        }
+        _retryTimer?.cancel();
+        _open();
+    }
+
     Future<void> close() async {
         _wanted = false;
         _retryTimer?.cancel();

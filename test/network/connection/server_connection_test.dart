@@ -213,6 +213,39 @@ void main() {
             });
         });
 
+        test('tries again at once when asked while waiting', () {
+            runWithHarness((h) {
+                h.connection.connect();
+                h.async.flushMicrotasks();
+                for (var i = 0; i < 4; i++) {
+                    h.transports.last.failToOpen();
+                    h.async.flushMicrotasks();
+                    h.elapse((h.connection.status as WaitingToReconnect).delay);
+                }
+                h.transports.last.failToOpen();
+                h.async.flushMicrotasks();
+                expect(h.transports.created, hasLength(5));
+
+                h.connection.reconnectNow();
+                expect(h.transports.created, hasLength(6));
+                expect(h.connection.status, isA<Connecting>());
+
+                h.elapse(const Duration(seconds: 4));
+                expect(h.transports.created, hasLength(6));
+            });
+        });
+
+        test('ignores a request to reconnect at once when nothing is lost', () {
+            runWithHarness((h) {
+                h.connectAndWelcome();
+
+                h.connection.reconnectNow();
+
+                expect(h.transports.created, hasLength(1));
+                expect(h.connection.status, isA<Connected>());
+            });
+        });
+
         test('waits longer after each failure: 0.5 s, 1 s, 2 s, 4 s, 4 s', () {
             runWithHarness((h) {
                 h.connection.connect();
