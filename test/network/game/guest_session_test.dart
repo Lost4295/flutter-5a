@@ -297,6 +297,56 @@ void main() {
         });
     });
 
+    group('waiting for the host', () {
+        void frames(GuestHarness h, double seconds) {
+            for (var t = 0.0; t < seconds; t += dt) {
+                h.advance(dt);
+            }
+        }
+
+        test('is not waiting while snapshots keep coming', () {
+            withGuest((h) {
+                h.feed(List.generate(40, (i) => (i + 1) * 3), (tick) => snapshot(tick));
+
+                expect(h.session.isWaiting, isFalse);
+            });
+        });
+
+        test('waits once no snapshot came for more than a second', () {
+            withGuest((h) {
+                h.feed([3, 6, 9], (tick) => snapshot(tick));
+
+                frames(h, 0.9);
+                expect(h.session.isWaiting, isFalse);
+                frames(h, 0.2);
+                expect(h.session.isWaiting, isTrue);
+                expect(h.session.secondsSinceLastSnapshot, greaterThan(1));
+            });
+        });
+
+        test('stops waiting as soon as a snapshot arrives', () {
+            withGuest((h) {
+                h.feed([3, 6, 9], (tick) => snapshot(tick));
+                frames(h, 2);
+
+                h.receive(snapshot(12));
+
+                expect(h.session.isWaiting, isFalse);
+                expect(h.session.secondsSinceLastSnapshot, 0);
+            });
+        });
+
+        test('never waits once the game is over', () {
+            withGuest((h) {
+                h.receive(snapshot(3, over: true, winner: 1));
+
+                frames(h, 3);
+
+                expect(h.session.isWaiting, isFalse);
+            });
+        });
+    });
+
     test('knows the game is over from the last snapshot', () {
         withGuest((h) {
             h.receive(snapshot(3));

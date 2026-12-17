@@ -69,6 +69,24 @@ final class HostHarness {
         async.flushMicrotasks();
     }
 
+    void dropConnection() {
+        transport.closeFromServer(1006);
+        async.flushMicrotasks();
+    }
+
+    void reconnect({String status = 'playing'}) {
+        async.elapse(const Duration(milliseconds: 500));
+        async.flushMicrotasks();
+        transport.open();
+        async.flushMicrotasks();
+        transport.receive({
+            't': 'welcome',
+            'clientId': 'host',
+            'room': {...room(players: [player(0), player(1)]), 'status': status}..remove('t'),
+        });
+        async.flushMicrotasks();
+    }
+
     Map<String, Object?> room({required List<Map<String, Object?>> players}) {
         return {
             't': 'room_state',
@@ -269,6 +287,65 @@ void main() {
 
                 expect(h.transport.sent, hasLength(sent));
                 expect(h.session.view.tick, tick);
+            });
+        });
+    });
+
+    group('connection lost', () {
+        void blowUpHost(HostHarness h) {
+            h.session.sendCommand(const PlaceBombCommand());
+            h.advanceSteps((GameConstants.bombExplosionDelay / dt).round() + 2);
+        }
+
+        test('pauses the game while the host is disconnected', () {
+            withHost((h) {
+                h.advanceSteps(6);
+                final tick = h.session.view.tick;
+
+                h.dropConnection();
+                h.advanceSteps(120);
+
+                expect(h.session.view.tick, tick);
+                expect(h.session.isWaiting, isTrue);
+            });
+        });
+
+        test('goes on from the same moment once reconnected', () {
+            withHost((h) {
+                h.advanceSteps(6);
+                final tick = h.session.view.tick;
+                h.dropConnection();
+                h.advanceSteps(120);
+
+                h.reconnect();
+                h.advanceSteps(3);
+
+                expect(h.session.isWaiting, isFalse);
+                expect(h.session.view.tick, tick + 3);
+                expect(h.snapshots, hasLength(1));
+            });
+        });
+
+        test('sends game_over again when it was lost with the connection', () {
+            withHost((h) {
+                blowUpHost(h);
+                h.dropConnection();
+
+                h.reconnect();
+
+                expect(h.transport.sentTypes, ['hello', 'game_over']);
+                expect(h.gameOvers.single, {'t': 'game_over', 'winnerSlot': 1});
+            });
+        });
+
+        test('does not send game_over again when the server already ended the game', () {
+            withHost((h) {
+                blowUpHost(h);
+                h.dropConnection();
+
+                h.reconnect(status: 'lobby');
+
+                expect(h.transport.sentTypes, ['hello']);
             });
         });
     });

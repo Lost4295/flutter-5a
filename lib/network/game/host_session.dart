@@ -51,6 +51,9 @@ final class HostSession implements GameSession {
     bool get isOver => _finished;
 
     @override
+    bool get isWaiting => !_finished && !connection.isConnected;
+
+    @override
     Stream<GameEvent> get events => _eventController.stream;
 
     @override
@@ -62,7 +65,7 @@ final class HostSession implements GameSession {
 
     @override
     void advance(double elapsedSeconds) {
-        if (_finished || _disposed) {
+        if (_finished || _disposed || !connection.isConnected) {
             return;
         }
         _accumulator += min(elapsedSeconds, maxFrameTime);
@@ -117,6 +120,8 @@ final class HostSession implements GameSession {
                 simulation.apply(slot, command);
             case RoomUpdate(:final room):
                 _stopAbsentPlayers(room);
+            case Welcome(room: RoomState(status: RoomStatus.playing)) when _finished:
+                connection.send(EndGame(simulation.view.winnerId));
             default:
                 break;
         }

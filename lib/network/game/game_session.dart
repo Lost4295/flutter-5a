@@ -11,6 +11,8 @@ abstract interface class GameSession {
 
     bool get isOver;
 
+    bool get isWaiting;
+
     Stream<GameEvent> get events;
 
     void sendCommand(PlayerCommand command);
@@ -21,3 +23,5 @@ abstract interface class GameSession {
 }
 
 const double maxFrameTime = 0.25;
+
+const double stallThreshold = 1;

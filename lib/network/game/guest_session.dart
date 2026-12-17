@@ -48,6 +48,7 @@ final class GuestSession implements GameSession {
     late final StreamSubscription<ServerMessage> _subscription;
     InterpolatedView? _view;
     double _playbackTime = 0;
+    double _sinceLastSnapshot = 0;
     int _sequence = 0;
     MoveCommand? _lastMove;
     bool _disposed = false;
@@ -75,6 +76,11 @@ final class GuestSession implements GameSession {
 
     double get playbackTime => _playbackTime;
 
+    double get secondsSinceLastSnapshot => _sinceLastSnapshot;
+
+    @override
+    bool get isWaiting => !isOver && _sinceLastSnapshot > stallThreshold;
+
     @override
     void sendCommand(PlayerCommand command) {
         if (_disposed) {
@@ -92,6 +98,7 @@ final class GuestSession implements GameSession {
 
     @override
     void advance(double elapsedSeconds) {
+        _sinceLastSnapshot += elapsedSeconds;
         if (_buffer.isEmpty) {
             return;
         }
@@ -138,6 +145,7 @@ final class GuestSession implements GameSession {
         if (_buffer.isNotEmpty && decoded.view.tick <= _buffer.last.view.tick) {
             return;
         }
+        _sinceLastSnapshot = 0;
         _buffer.add(_BufferedSnapshot(decoded.view, decoded.events, decoded.view.tick * stepDuration));
         if (_view == null) {
             _playbackTime = _buffer.last.time - interpolationDelay;
