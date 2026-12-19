@@ -1,4 +1,3 @@
-import 'package:bomberman_multiplayer/app/strings.dart';
 import 'package:bomberman_multiplayer/features/network_game/network_game_screen.dart';
 import 'package:bomberman_multiplayer/game_engine/contracts/game_simulation.dart';
 import 'package:bomberman_multiplayer/game_engine/fake/fake_game_simulation.dart';
@@ -14,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../network/connection/fake_transport.dart';
+import '../../support/l10n.dart';
 
 Future<HostSession> connectedHostSession(WidgetTester tester) async {
     final transports = FakeTransportFactory();
@@ -49,7 +49,7 @@ Future<void> showGame(WidgetTester tester, HostSession session, {bool running = 
                 transportFactoryProvider.overrideWithValue(transports.call),
                 gameSessionProvider.overrideWithValue(running ? session : null),
             ],
-            child: MaterialApp(home: NetworkGameScreen(session: session)),
+            child: frenchApp(home: NetworkGameScreen(session: session)),
         ),
     );
 }
@@ -70,7 +70,7 @@ void main() {
         await playFrames(tester, 60);
 
         expect(find.byType(CustomPaint), findsWidgets);
-        expect(find.text(Strings.role(isHost: true, slot: 0)), findsOneWidget);
+        expect(find.text(fr.role(isHost: true, slot: 0)), findsOneWidget);
         expect(session.view.tick, inInclusiveRange(55, 60));
         await tester.pumpWidget(const SizedBox());
     });
@@ -104,8 +104,8 @@ void main() {
         final session = await connectedHostSession(tester);
         await showGame(tester, session, running: false);
 
-        expect(find.text(Strings.gameInterrupted), findsOneWidget);
-        expect(find.text(Strings.backToHome), findsOneWidget);
+        expect(find.text(fr.gameInterrupted), findsOneWidget);
+        expect(find.text(fr.backToHome), findsOneWidget);
         await tester.pumpWidget(const SizedBox());
     });
 
@@ -114,13 +114,13 @@ void main() {
         await showGame(tester, session);
         await playFrames(tester, 10);
 
-        await tester.tap(find.text(Strings.quit));
+        await tester.tap(find.text(fr.quit));
         await playFrames(tester, 30);
 
-        expect(find.text(Strings.quitGameTitle), findsOneWidget);
-        await tester.tap(find.text(Strings.cancel));
+        expect(find.text(fr.quitGameTitle), findsOneWidget);
+        await tester.tap(find.text(fr.cancel));
         await playFrames(tester, 30);
-        expect(find.text(Strings.quitGameTitle), findsNothing);
+        expect(find.text(fr.quitGameTitle), findsNothing);
         await tester.pumpWidget(const SizedBox());
     });
 }

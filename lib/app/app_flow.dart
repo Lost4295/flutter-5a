@@ -9,7 +9,7 @@ import '../network/state/displayed_game_provider.dart';
 import '../network/state/lobby_controller.dart';
 import '../network/state/lobby_state.dart';
 import '../network/state/network_providers.dart';
-import 'strings.dart';
+import '../l10n/l10n.dart';
 
 const _homeKey = ValueKey('home');
 
@@ -51,7 +51,7 @@ final class _AppFlowState extends ConsumerState<AppFlow> {
     @override
     Widget build(BuildContext context) {
         ref.listen<LobbyNotice?>(lobbyProvider.select((state) => state.notice), (_, notice) {
-            final message = notice == null ? null : Strings.notice(notice);
+            final message = notice == null ? null : context.l10n.notice(notice);
             if (message != null) {
                 ScaffoldMessenger.of(context)
                     ..hideCurrentSnackBar()

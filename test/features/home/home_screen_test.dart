@@ -1,13 +1,13 @@
-import 'package:bomberman_multiplayer/app/strings.dart';
 import 'package:bomberman_multiplayer/features/settings/settings_screen.dart';
 import 'package:bomberman_multiplayer/network/connection/connection_status.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_server_app.dart';
+import '../../support/l10n.dart';
 
-Finder get createButton => find.widgetWithText(FilledButton, Strings.createGame);
-Finder get joinButton => find.widgetWithText(OutlinedButton, Strings.joinGame);
+Finder get createButton => find.widgetWithText(FilledButton, fr.createGame);
+Finder get joinButton => find.widgetWithText(OutlinedButton, fr.joinGame);
 Finder get codeField => find.byType(TextFormField);
 
 bool isEnabled(WidgetTester tester, Finder button) => tester.widget<ButtonStyleButton>(button).onPressed != null;
@@ -49,7 +49,7 @@ void main() {
         await tester.tap(joinButton);
         await tester.pump();
 
-        expect(find.text(Strings.roomCodeInvalid), findsOneWidget);
+        expect(find.text(fr.roomCodeInvalid), findsOneWidget);
         expect(app.sent.where((message) => message['t'] == 'join_room'), isEmpty);
         await app.stop();
     });
@@ -86,11 +86,11 @@ void main() {
         await app.settle();
 
         final banner = tester.widget<Text>(find.byKey(const Key('connection-status')));
-        expect(banner.data, Strings.connectionStatus(const ConnectionStopped(StopReason.replaced)));
+        expect(banner.data, fr.connectionStatus(const ConnectionStopped(StopReason.replaced)));
         expect(find.byType(SnackBar), findsOneWidget);
         expect(isEnabled(tester, createButton), isFalse);
 
-        await tester.tap(find.text(Strings.retry));
+        await tester.tap(find.text(fr.retry));
         await tester.pump();
 
         expect(app.transports.created, hasLength(2));
@@ -101,7 +101,7 @@ void main() {
         final app = FakeServerApp(tester);
         await app.start();
 
-        await tester.tap(find.byTooltip(Strings.settings));
+        await tester.tap(find.byTooltip(fr.settings));
         await app.settle();
 
         expect(find.byType(SettingsScreen), findsOneWidget);

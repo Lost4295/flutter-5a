@@ -1,10 +1,10 @@
-import 'package:bomberman_multiplayer/app/strings.dart';
 import 'package:bomberman_multiplayer/features/home/home_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_server_app.dart';
+import '../../support/l10n.dart';
 
 String hint(WidgetTester tester) => tester.widget<Text>(find.byKey(const Key('room-hint'))).data!;
 
@@ -22,18 +22,18 @@ void main() {
     testWidgets('lets a guest say that they are ready', (tester) async {
         final app = await openRoomAsGuest(tester);
 
-        expect(find.text(Strings.startGame), findsNothing);
-        expect(hint(tester), Strings.tapWhenReady);
+        expect(find.text(fr.startGame), findsNothing);
+        expect(hint(tester), fr.tapWhenReady);
 
-        await tester.tap(find.text(Strings.imReady));
+        await tester.tap(find.text(fr.imReady));
         await tester.pump();
         expect(app.sent.last, {'t': 'set_ready', 'ready': true});
 
         await app.receive(room(yourSlot: 1, players: [player(0, 'Alice'), player(1, 'Brice', ready: true)]));
-        expect(hint(tester), Strings.waitingForHost);
-        expect(find.text(Strings.imNotReady), findsOneWidget);
+        expect(hint(tester), fr.waitingForHost);
+        expect(find.text(fr.imNotReady), findsOneWidget);
 
-        await tester.tap(find.text(Strings.imNotReady));
+        await tester.tap(find.text(fr.imNotReady));
         await tester.pump();
         expect(app.sent.last, {'t': 'set_ready', 'ready': false});
         await app.stop();
@@ -52,12 +52,12 @@ void main() {
 
         expect(find.text('Alice'), findsOneWidget);
         expect(find.text('Carol'), findsOneWidget);
-        expect(find.text(Strings.host), findsOneWidget);
-        expect(find.text(Strings.you), findsOneWidget);
-        expect(find.text(Strings.ready), findsOneWidget);
-        expect(find.text(Strings.notReadyYet), findsOneWidget);
-        expect(find.text(Strings.offline), findsOneWidget);
-        expect(find.text(Strings.freeSlot), findsOneWidget);
+        expect(find.text(fr.host), findsOneWidget);
+        expect(find.text(fr.you), findsOneWidget);
+        expect(find.text(fr.ready), findsOneWidget);
+        expect(find.text(fr.notReadyYet), findsOneWidget);
+        expect(find.text(fr.offline), findsOneWidget);
+        expect(find.text(fr.freeSlot), findsOneWidget);
         await app.stop();
     });
 
@@ -67,15 +67,15 @@ void main() {
         await app.receive(room(players: [player(0, 'Brice'), player(1, 'Bob'), player(2, 'Carol', ready: true)]));
         await app.settle();
 
-        Finder start() => find.widgetWithText(FilledButton, Strings.startGame);
-        expect(hint(tester), Strings.waitingForReady);
+        Finder start() => find.widgetWithText(FilledButton, fr.startGame);
+        expect(hint(tester), fr.waitingForReady);
         expect(tester.widget<FilledButton>(start()).onPressed, isNull);
 
         await app.receive(
             room(players: [player(0, 'Brice'), player(1, 'Bob', ready: true), player(2, 'Carol', ready: true)]),
         );
 
-        expect(hint(tester), Strings.everyoneReady);
+        expect(hint(tester), fr.everyoneReady);
         expect(tester.widget<FilledButton>(start()).onPressed, isNotNull);
         await app.stop();
     });
@@ -91,23 +91,23 @@ void main() {
         addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
         final app = await openRoomAsGuest(tester);
 
-        await tester.tap(find.byTooltip(Strings.copyCode));
+        await tester.tap(find.byTooltip(fr.copyCode));
         await tester.pump();
 
         expect(copied, 'ABCD');
-        expect(find.text(Strings.codeCopied), findsOneWidget);
+        expect(find.text(fr.codeCopied), findsOneWidget);
         await app.stop();
     });
 
     testWidgets('goes back home when leaving the room', (tester) async {
         final app = await openRoomAsGuest(tester);
 
-        await tester.tap(find.text(Strings.leaveRoom));
+        await tester.tap(find.text(fr.leaveRoom));
         await app.settle();
 
         expect(app.sent.last, {'t': 'leave_room'});
         expect(find.byType(HomeScreen), findsOneWidget);
-        expect(find.text(Strings.leaveRoom), findsNothing);
+        expect(find.text(fr.leaveRoom), findsNothing);
         await app.stop();
     });
 
@@ -117,8 +117,8 @@ void main() {
         await app.receive({'t': 'error', 'code': 'ROOM_CLOSED', 'message': 'host left'});
         await app.settle();
 
-        expect(find.text(Strings.leaveRoom), findsNothing);
-        expect(find.text(Strings.serverError(.roomClosed)), findsOneWidget);
+        expect(find.text(fr.leaveRoom), findsNothing);
+        expect(find.text(fr.serverError(.roomClosed)), findsOneWidget);
         await app.stop();
     });
 }

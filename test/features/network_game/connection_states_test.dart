@@ -1,10 +1,10 @@
-import 'package:bomberman_multiplayer/app/strings.dart';
 import 'package:bomberman_multiplayer/features/home/home_screen.dart';
 import 'package:bomberman_multiplayer/features/network_game/network_game_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_server_app.dart';
+import '../../support/l10n.dart';
 
 final hostAndGuest = [player(0, 'Alice', ready: true), player(1, 'Brice', ready: true)];
 
@@ -36,13 +36,13 @@ void main() {
 
         await app.dropConnection();
 
-        expect(find.text(Strings.reconnecting), findsOneWidget);
-        expect(find.text(Strings.gamePausedForEveryone), findsOneWidget);
+        expect(find.text(fr.reconnecting), findsOneWidget);
+        expect(find.text(fr.gamePausedForEveryone), findsOneWidget);
 
         await app.reconnect(room: room(status: 'playing', players: [player(0, 'Brice'), player(1, 'Bob', ready: true)]));
         await app.settle();
 
-        expect(find.text(Strings.reconnecting), findsNothing);
+        expect(find.text(fr.reconnecting), findsNothing);
         expect(find.byType(NetworkGameScreen), findsOneWidget);
         await app.stop();
     });
@@ -54,23 +54,24 @@ void main() {
             room(yourSlot: 1, status: 'playing', players: [player(0, 'Alice', connected: false), player(1, 'Brice')]),
         );
 
-        expect(find.text(Strings.hostAway), findsOneWidget);
-        expect(find.text(Strings.hostAwayHint), findsOneWidget);
-        expect(find.text(Strings.playerOffline('Alice')), findsOneWidget);
+        expect(find.text(fr.hostAway), findsOneWidget);
+        expect(find.text(fr.hostAwayHint), findsOneWidget);
 
         await app.receive(room(yourSlot: 1, status: 'playing', players: hostAndGuest));
 
-        expect(find.text(Strings.hostAway), findsNothing);
-        expect(find.text(Strings.playerOffline('Alice')), findsNothing);
+        expect(find.text(fr.hostAway), findsNothing);
         await app.stop();
     });
 
-    testWidgets('shows the guests who are offline to the host', (tester) async {
+    testWidgets('shows the guests who are offline in their panel', (tester) async {
         final app = await gameAsHost(tester);
 
         await app.receive(room(status: 'playing', players: [player(0, 'Brice'), player(1, 'Bob', connected: false)]));
 
-        expect(find.text(Strings.playerOffline('Bob')), findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 50));
+        final bobPanel = find.byKey(const Key('hud-player-1'));
+        expect(find.descendant(of: bobPanel, matching: find.text(fr.offline)), findsOneWidget);
+        expect(find.descendant(of: find.byKey(const Key('hud-player-0')), matching: find.text(fr.offline)), findsNothing);
         expect(find.byKey(const Key('wait-hostAway')), findsNothing);
         await app.stop();
     });
@@ -83,7 +84,7 @@ void main() {
         await app.settle();
 
         expect(find.byType(NetworkGameScreen), findsOneWidget);
-        expect(find.text(Strings.waitingForFirstFrame), findsOneWidget);
+        expect(find.text(fr.waitingForFirstFrame), findsOneWidget);
         await app.stop();
     });
 
@@ -97,7 +98,7 @@ void main() {
         expect(app.sent.last, {'t': 'leave_room'});
         expect(find.byType(HomeScreen), findsOneWidget);
         expect(find.byType(NetworkGameScreen), findsNothing);
-        expect(find.text(Strings.gameNotResumed), findsOneWidget);
+        expect(find.text(fr.gameNotResumed), findsOneWidget);
         await app.stop();
     });
 
@@ -105,15 +106,15 @@ void main() {
         final app = await gameAsGuest(tester);
 
         await app.dropConnection();
-        expect(find.text(Strings.reconnecting), findsOneWidget);
+        expect(find.text(fr.reconnecting), findsOneWidget);
         await app.reconnect(room: room(yourSlot: 1, players: [player(0, 'Alice'), player(1, 'Brice')]));
         await app.settle();
 
-        expect(find.text(Strings.gameEndedWhileAway), findsOneWidget);
-        await tester.tap(find.text(Strings.backToRoom));
+        expect(find.text(fr.gameEndedWhileAway), findsOneWidget);
+        await tester.tap(find.text(fr.backToRoom));
         await app.settle();
         expect(find.byType(NetworkGameScreen), findsNothing);
-        expect(find.text(Strings.leaveRoom), findsOneWidget);
+        expect(find.text(fr.leaveRoom), findsOneWidget);
         await app.stop();
     });
 }

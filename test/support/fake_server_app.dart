@@ -1,4 +1,5 @@
 import 'package:bomberman_multiplayer/app/bomberman_app.dart';
+import 'package:bomberman_multiplayer/app/preferences/app_preferences.dart';
 import 'package:bomberman_multiplayer/game_engine/fake/fake_game_simulation.dart';
 import 'package:bomberman_multiplayer/game_engine/game_simulation_provider.dart';
 import 'package:bomberman_multiplayer/network/settings/network_settings.dart';
@@ -21,6 +22,7 @@ final class FakeServerApp {
         NetworkSettings.clientIdKey: testClientId,
         NetworkSettings.playerNameKey: 'Brice',
         NetworkSettings.serverUrlKey: 'ws://test:8080',
+        AppPreferences.languageKey: AppLanguage.french.name,
     });
 
     FakeTransport get transport => transports.last;

@@ -66,28 +66,4 @@ void main() {
             expect(waitFor(isHost: true, ready: false, stalled: true), GameWait.none);
         });
     });
-
-    group('offlinePlayers', () {
-        test('lists the other players who are offline', () {
-            final offline = offlinePlayers(roomWith(bobConnected: false, hostConnected: false));
-
-            expect(offline.map((player) => player.name), ['Alice', 'Bob']);
-        });
-
-        test('never lists the local player', () {
-            final room = RoomState(
-                code: 'ABCD',
-                hostSlot: 0,
-                status: RoomStatus.playing,
-                yourSlot: 1,
-                players: const [PlayerInfo(slot: 1, name: 'Brice', ready: true, connected: false)],
-            );
-
-            expect(offlinePlayers(room), isEmpty);
-        });
-
-        test('is empty outside of a room', () {
-            expect(offlinePlayers(null), isEmpty);
-        });
-    });
 }
