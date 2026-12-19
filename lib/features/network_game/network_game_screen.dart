@@ -3,7 +3,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/strings.dart';
+import '../../l10n/l10n.dart';
 import '../../network/connection/connection_status.dart';
 import '../../network/game/game_session.dart';
 import '../../network/protocol/protocol.dart';
@@ -13,6 +13,8 @@ import '../../network/state/lobby_controller.dart';
 import '../../network/state/lobby_state.dart';
 import '../../network/state/network_providers.dart';
 import 'game_wait.dart';
+import 'hud/hud_state.dart';
+import 'hud/hud_widgets.dart';
 import 'keyboard_controls.dart';
 import 'simple_game_painter.dart';
 
@@ -31,6 +33,9 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
     final _frame = ValueNotifier<int>(0);
     final _ready = ValueNotifier<bool>(false);
     final _stalled = ValueNotifier<bool>(false);
+    final _hud = ValueNotifier<HudState>(HudState.empty);
+    final _fps = ValueNotifier<int>(0);
+    final _frameRate = FrameRateCounter();
     final _focusNode = FocusNode();
     Duration _lastElapsed = Duration.zero;
 
@@ -51,6 +56,17 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
         _session.advance(delta.inMicroseconds / Duration.microsecondsPerSecond);
         _ready.value = _session.isReady;
         _stalled.value = _session.isWaiting;
+        if (_session.isReady) {
+            _hud.value = HudState.from(
+                _session.view,
+                localPlayerId: _session.localPlayerId,
+                room: ref.read(lobbyProvider).room,
+            );
+        }
+        final rate = _frameRate.addFrame(elapsed);
+        if (rate != null) {
+            _fps.value = rate;
+        }
         _frame.value++;
     }
 
@@ -60,6 +76,8 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
         _frame.dispose();
         _ready.dispose();
         _stalled.dispose();
+        _hud.dispose();
+        _fps.dispose();
         _focusNode.dispose();
         super.dispose();
     }
@@ -73,11 +91,11 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
         final quit = await showDialog<bool>(
             context: context,
             builder: (context) => AlertDialog(
-                title: const Text(Strings.quitGameTitle),
-                content: const Text(Strings.quitGameMessage),
+                title: Text(context.l10n.quitGameTitle),
+                content: Text(context.l10n.quitGameMessage),
                 actions: [
-                    TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text(Strings.cancel)),
-                    FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text(Strings.quit)),
+                    TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(context.l10n.cancel)),
+                    FilledButton(onPressed: () => Navigator.of(context).pop(true), child: Text(context.l10n.quit)),
                 ],
             ),
         );
@@ -86,6 +104,50 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
             ref.read(lobbyProvider.notifier).leaveRoom();
             _close();
         }
+    }
+
+    Widget _layout(BoxConstraints constraints, bool finished) {
+        final wide = constraints.maxWidth >= 720 && constraints.maxWidth > constraints.maxHeight;
+        final board = Stack(
+            fit: StackFit.expand,
+            children: [
+                GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _focusNode.requestFocus,
+                    child: CustomPaint(painter: SimpleGamePainter(session: _session, repaint: _frame)),
+                ),
+                _WaitBanner(session: _session, ready: _ready, stalled: _stalled, finished: finished),
+            ],
+        );
+
+        return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+                Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: GameTopBar(session: _session, hud: _hud, fps: _fps, onQuit: _confirmQuit),
+                ),
+                if (!wide) PlayerPanels(key: const Key('hud-panels'), hud: _hud, direction: Axis.horizontal),
+                Expanded(
+                    child: wide
+                        ? Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                  SizedBox(
+                                      width: 250,
+                                      child: PlayerPanels(
+                                          key: const Key('hud-panels'),
+                                          hud: _hud,
+                                          direction: Axis.vertical,
+                                      ),
+                                  ),
+                                  Expanded(child: board),
+                              ],
+                          )
+                        : board,
+                ),
+            ],
+        );
     }
 
     @override
@@ -110,19 +172,12 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
                     body: Stack(
                         fit: StackFit.expand,
                         children: [
-                            Positioned.fill(
-                                child: GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: _focusNode.requestFocus,
-                                    child: CustomPaint(painter: SimpleGamePainter(session: _session, repaint: _frame)),
+                            SafeArea(
+                                child: HudScale(
+                                    child: LayoutBuilder(
+                                        builder: (context, constraints) => _layout(constraints, finished),
+                                    ),
                                 ),
-                            ),
-                            _WaitBanner(session: _session, ready: _ready, stalled: _stalled, finished: finished),
-                            Positioned(
-                                top: 8,
-                                left: 8,
-                                right: 8,
-                                child: SafeArea(child: _Hud(session: _session, onQuit: _confirmQuit)),
                             ),
                             if (finished) _EndOverlay(notice: notice, onClose: _close),
                         ],
@@ -160,11 +215,11 @@ final class _WaitBanner extends ConsumerWidget {
                 final (String title, String? hint) = switch (wait) {
                     GameWait.none => ('', null),
                     GameWait.reconnecting => (
-                        Strings.reconnecting,
-                        session.isHost ? Strings.gamePausedForEveryone : null,
+                        context.l10n.reconnecting,
+                        session.isHost ? context.l10n.gamePausedForEveryone : null,
                     ),
-                    GameWait.hostAway => (Strings.hostAway, Strings.hostAwayHint),
-                    GameWait.waitingForHost => (Strings.waitingForFirstFrame, null),
+                    GameWait.hostAway => (context.l10n.hostAway, context.l10n.hostAwayHint),
+                    GameWait.waitingForHost => (context.l10n.waitingForFirstFrame, null),
                 };
                 if (wait == GameWait.none) {
                     return const SizedBox.shrink();
@@ -194,42 +249,6 @@ final class _WaitBanner extends ConsumerWidget {
     }
 }
 
-final class _Hud extends ConsumerWidget {
-    const _Hud({required this.session, required this.onQuit});
-
-    final GameSession session;
-    final VoidCallback onQuit;
-
-    @override
-    Widget build(BuildContext context, WidgetRef ref) {
-        final latency = ref.watch(latencyProvider);
-        final offline = offlinePlayers(ref.watch(lobbyProvider.select((state) => state.room)));
-
-        return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-                Expanded(
-                    child: Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        children: [
-                            Chip(label: Text(Strings.role(isHost: session.isHost, slot: session.localPlayerId))),
-                            Chip(label: Text(Strings.ping(latency))),
-                            for (final player in offline)
-                                Chip(
-                                    avatar: const Icon(Icons.wifi_off, size: 18),
-                                    label: Text(Strings.playerOffline(player.name)),
-                                ),
-                        ],
-                    ),
-                ),
-                const SizedBox(width: 8),
-                FilledButton.tonalIcon(onPressed: onQuit, icon: const Icon(Icons.logout), label: const Text(Strings.quit)),
-            ],
-        );
-    }
-}
-
 final class _EndOverlay extends ConsumerWidget {
     const _EndOverlay({required this.notice, required this.onClose});
 
@@ -240,11 +259,11 @@ final class _EndOverlay extends ConsumerWidget {
     Widget build(BuildContext context, WidgetRef ref) {
         final room = ref.watch(lobbyProvider.select((state) => state.room));
         final title = switch (notice) {
-            GameFinished(isDraw: true) => Strings.draw,
-            GameFinished(youWon: true) => Strings.youWon,
-            GameFinished(:final winnerSlot) => Strings.winnerIs(_nameOf(room, winnerSlot!)),
-            GameEndedWhileAway() => Strings.gameEndedWhileAway,
-            _ => Strings.gameInterrupted,
+            GameFinished(isDraw: true) => context.l10n.draw,
+            GameFinished(youWon: true) => context.l10n.youWon,
+            GameFinished(:final winnerSlot) => context.l10n.winnerIs(_nameOf(context.l10n, room, winnerSlot!)),
+            GameEndedWhileAway() => context.l10n.gameEndedWhileAway,
+            _ => context.l10n.gameInterrupted,
         };
 
         return ColoredBox(
@@ -260,7 +279,7 @@ final class _EndOverlay extends ConsumerWidget {
                                 const SizedBox(height: 16),
                                 FilledButton(
                                     onPressed: onClose,
-                                    child: Text(room == null ? Strings.backToHome : Strings.backToRoom),
+                                    child: Text(room == null ? context.l10n.backToHome : context.l10n.backToRoom),
                                 ),
                             ],
                         ),
@@ -270,5 +289,5 @@ final class _EndOverlay extends ConsumerWidget {
         );
     }
 
-    static String _nameOf(RoomState? room, int slot) => room?.playerAt(slot)?.name ?? Strings.playerNumber(slot);
+    static String _nameOf(AppLocalizations l10n, RoomState? room, int slot) => room?.playerAt(slot)?.name ?? l10n.playerLabel(slot);
 }

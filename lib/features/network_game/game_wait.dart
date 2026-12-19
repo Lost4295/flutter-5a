@@ -27,13 +27,3 @@ GameWait gameWaitFor({
     }
     return GameWait.none;
 }
-
-List<PlayerInfo> offlinePlayers(RoomState? room) {
-    if (room == null) {
-        return const [];
-    }
-    return [
-        for (final player in room.players)
-            if (!player.connected && player.slot != room.yourSlot) player,
-    ];
-}
