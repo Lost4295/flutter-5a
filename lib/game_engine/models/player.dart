@@ -1,12 +1,21 @@
-
 import 'dart:ui';
 
 import 'package:bomberman_multiplayer/core/constants/game_constants.dart';
+
+
+
+enum DiseaseEffect {
+  slow,          // Ralentissement
+  tinyFlames,    // Portée des flammes minimale
+  invertedKeys,  // Touches inversées
+  autoBombs,     // Bombes automatiques
+}
 
 class Player {
   final int id;
   Offset position;
   Offset velocity;
+  double speedMultiplier = 1.0;
 
   int health;
   int bombCapacity;
@@ -14,12 +23,24 @@ class Player {
 
   bool isAlive;
 
+  double invincibilityTimer = 0.0;
+
+  bool get isInvincible => invincibilityTimer > 0;
+
+  bool hasKick = false;
+
+
+  DiseaseEffect? diseaseEffect;
+
+  bool get hasDisease => diseaseEffect != null;
+
+
   Player({
     required this.id,
     required this.position,
     this.velocity = Offset.zero,
     this.health = GameConstants.defaultPlayerHealth,
-    this.bombCapacity = 3,
+    this.bombCapacity = 1,
     this.explosionRange = GameConstants.defaultExplosionRange,
     this.isAlive = true,
   });
@@ -31,12 +52,12 @@ class Player {
     );
   }
 
-// Mise à jour de la position selon la vitesse
-void updatePosition(double dt) {
-  if (!isAlive) return;
+  // Mise à jour de la position selon la vitesse
+  void updatePosition(double dt) {
+    if (!isAlive) return;
 
-  position += velocity * dt;
-}
+    position += velocity * dt;
+  }
 
   // Éliminer le joueur
   void eliminate() {
