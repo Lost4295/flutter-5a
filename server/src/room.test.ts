@@ -193,4 +193,48 @@ describe("Room", () => {
             assert.equal(room.slotOf("stranger"), undefined);
         });
     });
+
+    describe("reconnection support", () => {
+        beforeEach(() => {
+            room.join("b", "B");
+            room.join("c", "C");
+        });
+
+        it("renames a member and tells if the name changed", () => {
+            assert.equal(room.rename("b", "Bob"), true);
+            assert.equal(room.rename("b", "Bob"), false);
+            assert.equal(room.rename("stranger", "X"), false);
+            assert.equal(room.toState(everyoneConnected).players[1]?.name, "Bob");
+        });
+
+        it("clears the ready flag of an offline player in the lobby", () => {
+            room.setReady("b", true);
+
+            room.markOffline("b");
+
+            assert.equal(room.toState(everyoneConnected).players[1]?.ready, false);
+        });
+
+        it("keeps the ready flag of an offline player during a game", () => {
+            room.setReady("b", true);
+            room.setReady("c", true);
+            room.start("host");
+
+            room.markOffline("b");
+
+            assert.equal(room.toState(everyoneConnected).players[1]?.ready, true);
+        });
+
+        it("gives the host role to the first player who can take it", () => {
+            room.leave("host", (clientId) => clientId === "c");
+
+            assert.equal(room.toState(everyoneConnected).hostSlot, 2);
+        });
+
+        it("falls back to the first player when nobody can take the host role", () => {
+            room.leave("host", () => false);
+
+            assert.equal(room.toState(everyoneConnected).hostSlot, 1);
+        });
+    });
 });

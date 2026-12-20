@@ -1,6 +1,7 @@
 export const PROTOCOL_VERSION = 1;
 
 export type Direction = "up" | "down" | "left" | "right";
+
 export type InputCommand = { k: "move"; d: Direction | null } | { k: "bomb" };
 
 export type PlayerInfo = {
@@ -17,6 +18,8 @@ export type RoomState = {
     players: PlayerInfo[];
 };
 
+export type RoomView = RoomState & { yourSlot: number };
+
 export type ErrorCode =
     | "PROTOCOL_MISMATCH"
     | "ROOM_NOT_FOUND"
@@ -26,7 +29,6 @@ export type ErrorCode =
     | "NOT_ENOUGH_PLAYERS"
     | "NOT_READY"
     | "ROOM_CLOSED";
-
 
 export type ClientMessage =
     | { t: "hello"; v: number; clientId: string; name: string }
@@ -42,11 +44,10 @@ export type ClientMessage =
 
 export type ClientMessageOf<T extends ClientMessage["t"]> = Extract<ClientMessage, { t: T }>;
 
-
 export type ServerMessage =
-    | { t: "welcome"; clientId: string; room: RoomState | null }
+    | { t: "welcome"; clientId: string; room: RoomView | null }
     | { t: "pong"; ts: number }
-    | ({ t: "room_state" } & RoomState)
+    | ({ t: "room_state" } & RoomView)
     | { t: "game_started"; seed: number; slots: number[] }
     | { t: "input"; slot: number; seq: number; cmd: InputCommand }
     | { t: "game_over"; winnerSlot: number | null }
@@ -56,13 +57,11 @@ export function encode(message: ServerMessage): string {
     return JSON.stringify(message);
 }
 
-
 const DIRECTIONS: readonly Direction[] = ["up", "down", "left", "right"];
 const ROOM_CODE_PATTERN = /^[A-Z]{4}$/;
 const MAX_NAME_LENGTH = 16;
 const MAX_CLIENT_ID_LENGTH = 64;
 const MAX_SLOT = 3;
-
 
 export function parseClientMessage(raw: string): ClientMessage | null {
     let data: unknown;
@@ -150,7 +149,6 @@ function parseInputCommand(value: unknown): InputCommand | null {
 
     return null;
 }
-
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null && !Array.isArray(value);

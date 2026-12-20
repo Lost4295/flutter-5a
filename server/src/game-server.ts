@@ -7,7 +7,7 @@ import {
     type ClientMessage,
     type ClientMessageOf,
     type ErrorCode,
-    type RoomState,
+    type RoomView,
     type ServerMessage,
 } from "./protocol.js";
 import { Room } from "./room.js";
@@ -17,9 +17,23 @@ export interface Logger {
     warn(message: string): void;
 }
 
+export interface Timers {
+    setTimeout(callback: () => void, delayMs: number): unknown;
+    clearTimeout(handle: unknown): void;
+}
+
 export type GameServerOptions = {
     logger?: Logger;
     random?: () => number;
+    reconnectGraceMs?: number;
+    timers?: Timers;
+};
+
+export const DEFAULT_RECONNECT_GRACE_MS = 30_000;
+
+const systemTimers: Timers = {
+    setTimeout: (callback, delayMs) => setTimeout(callback, delayMs),
+    clearTimeout: (handle) => clearTimeout(handle as NodeJS.Timeout),
 };
 
 const ROOM_CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -40,12 +54,17 @@ export class GameServer {
     private readonly clients = new ClientRegistry();
     private readonly rooms = new Map<string, Room>();
     private readonly roomCodeByClientId = new Map<string, string>();
+    private readonly graceTimers = new Map<string, unknown>();
     private readonly logger: Logger;
     private readonly random: () => number;
+    private readonly reconnectGraceMs: number;
+    private readonly timers: Timers;
 
     constructor(options: GameServerOptions = {}) {
         this.logger = options.logger ?? console;
         this.random = options.random ?? Math.random;
+        this.reconnectGraceMs = options.reconnectGraceMs ?? DEFAULT_RECONNECT_GRACE_MS;
+        this.timers = options.timers ?? systemTimers;
     }
 
     get clientCount(): number {
@@ -54,6 +73,17 @@ export class GameServer {
 
     get roomCount(): number {
         return this.rooms.size;
+    }
+
+    get awayCount(): number {
+        return this.graceTimers.size;
+    }
+
+    dispose(): void {
+        for (const handle of this.graceTimers.values()) {
+            this.timers.clearTimeout(handle);
+        }
+        this.graceTimers.clear();
     }
 
     handleConnection(connection: Connection): void {
@@ -93,8 +123,38 @@ export class GameServer {
             return;
         }
 
-        this.logger.info(`[ws] ${client.name} disconnected`);
-        this.leaveCurrentRoom(client.id);
+        const room = this.roomOf(client.id);
+        if (room === undefined) {
+            this.logger.info(`[ws] ${client.name} disconnected`);
+            return;
+        }
+
+        this.logger.info(
+            `[ws] ${client.name} disconnected, slot kept in room ${room.code} for ${this.reconnectGraceMs} ms`,
+        );
+        room.markOffline(client.id);
+        const handle = this.timers.setTimeout(
+            () => this.expireGrace(client.id, client.name),
+            this.reconnectGraceMs,
+        );
+        this.graceTimers.set(client.id, handle);
+        this.broadcastRoomState(room);
+    }
+
+    private expireGrace(clientId: string, name: string): void {
+        this.graceTimers.delete(clientId);
+        this.logger.info(`[ws] ${name} did not come back in time`);
+        this.leaveCurrentRoom(clientId);
+    }
+
+    private cancelGrace(clientId: string): boolean {
+        const handle = this.graceTimers.get(clientId);
+        if (handle === undefined) {
+            return false;
+        }
+        this.timers.clearTimeout(handle);
+        this.graceTimers.delete(clientId);
+        return true;
     }
 
     private handleHello(connection: Connection, message: ClientMessageOf<"hello">): void {
@@ -110,19 +170,26 @@ export class GameServer {
         }
 
         const previous = this.clients.register(message.clientId, message.name, connection);
+        const cameBack = this.cancelGrace(message.clientId);
         if (previous !== undefined) {
             this.logger.info(`[ws] ${message.name} reconnected, closing previous connection`);
             previous.close(CloseCode.Replaced, "replaced by a new connection");
+        } else if (cameBack) {
+            this.logger.info(`[ws] ${message.name} came back in time`);
         } else {
             this.logger.info(`[ws] ${message.name} identified`);
         }
 
         const room = this.roomOf(message.clientId);
+        const renamed = room?.rename(message.clientId, message.name) ?? false;
         this.send(connection, {
             t: "welcome",
             clientId: message.clientId,
-            room: room === undefined ? null : this.stateOf(room),
+            room: room === undefined ? null : this.viewFor(room, message.clientId),
         });
+        if (room !== undefined && (cameBack || renamed)) {
+            this.broadcastRoomState(room, message.clientId);
+        }
     }
 
     private handleClientMessage(client: Client, message: ClientMessage, raw: string): void {
@@ -195,7 +262,8 @@ export class GameServer {
         }
 
         this.roomCodeByClientId.delete(clientId);
-        const outcome = room.leave(clientId);
+        this.cancelGrace(clientId);
+        const outcome = room.leave(clientId, (id) => this.clients.findById(id) !== undefined);
 
         switch (outcome) {
             case "not_member":
@@ -302,6 +370,7 @@ export class GameServer {
         this.rooms.delete(room.code);
         for (const clientId of room.clientIds) {
             this.roomCodeByClientId.delete(clientId);
+            this.cancelGrace(clientId);
             const connection = this.clients.findById(clientId)?.connection;
             if (connection !== undefined) {
                 this.sendError(connection, "ROOM_CLOSED");
@@ -315,12 +384,19 @@ export class GameServer {
         return code === undefined ? undefined : this.rooms.get(code);
     }
 
-    private stateOf(room: Room): RoomState {
-        return room.toState((clientId) => this.clients.findById(clientId) !== undefined);
+    private viewFor(room: Room, clientId: string): RoomView {
+        const state = room.toState((id) => this.clients.findById(id) !== undefined);
+        return { ...state, yourSlot: room.slotOf(clientId) ?? -1 };
     }
 
-    private broadcastRoomState(room: Room): void {
-        this.broadcast(room, { t: "room_state", ...this.stateOf(room) });
+    private broadcastRoomState(room: Room, exceptClientId?: string): void {
+        for (const clientId of room.clientIds) {
+            if (clientId === exceptClientId) {
+                continue;
+            }
+            const connection = this.clients.findById(clientId)?.connection;
+            connection?.send(encode({ t: "room_state", ...this.viewFor(room, clientId) }));
+        }
     }
 
     private broadcast(room: Room, message: ServerMessage): void {
