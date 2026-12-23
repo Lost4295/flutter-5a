@@ -1,0 +1,169 @@
+{
+    "@@locale": "fr",
+    "appTitle": "Bomberman",
+    "createGame": "Créer une partie",
+    "joinGame": "Rejoindre",
+    "roomCode": "Code de la partie",
+    "roomCodeHint": "4 lettres",
+    "roomCodeInvalid": "Le code fait 4 lettres",
+    "settings": "Paramètres",
+    "retry": "Réessayer",
+    "playingAs": "Vous jouez en tant que",
+    "room": "Salon",
+    "roomTitle": "Salon {code}",
+    "@roomTitle": {
+        "placeholders": {
+            "code": {
+                "type": "String"
+            }
+        }
+    },
+    "copyCode": "Copier le code",
+    "codeCopied": "Code copié",
+    "shareCodeHint": "Donnez ce code aux autres joueurs",
+    "you": "vous",
+    "host": "hôte",
+    "ready": "prêt",
+    "offline": "hors ligne",
+    "notReadyYet": "pas prêt",
+    "imReady": "Je suis prêt",
+    "imNotReady": "Je ne suis plus prêt",
+    "startGame": "Lancer la partie",
+    "leaveRoom": "Quitter le salon",
+    "needMorePlayers": "Il faut au moins 2 joueurs pour lancer",
+    "waitingForReady": "En attente que tous les joueurs soient prêts",
+    "waitingForHost": "En attente du lancement par l'hôte",
+    "everyoneReady": "Tout le monde est prêt",
+    "tapWhenReady": "Indiquez quand vous êtes prêt",
+    "freeSlot": "Place libre",
+    "quit": "Quitter",
+    "quitGameTitle": "Quitter la partie ?",
+    "quitGameMessage": "Vous quitterez aussi le salon.",
+    "cancel": "Annuler",
+    "waitingForFirstFrame": "En attente de l'hôte…",
+    "reconnecting": "Connexion perdue, reconnexion…",
+    "gamePausedForEveryone": "La partie est en pause pour tout le monde",
+    "hostAway": "L'hôte s'est déconnecté",
+    "hostAwayHint": "En attente de son retour…",
+    "draw": "Égalité",
+    "youWon": "Victoire !",
+    "gameInterrupted": "Partie interrompue",
+    "backToRoom": "Retour au salon",
+    "backToHome": "Retour à l'accueil",
+    "gameEndedWhileAway": "Partie terminée pendant votre absence",
+    "gameNotResumed": "Votre partie en cours n'a pas pu reprendre après le redémarrage de l'application",
+    "playerName": "Pseudo",
+    "serverAddress": "Adresse du serveur",
+    "serverAddressHint": "ex. 192.168.1.20:8080 ou wss://…",
+    "save": "Enregistrer",
+    "resetServer": "Serveur par défaut",
+    "nameSaved": "Pseudo enregistré",
+    "serverSaved": "Serveur enregistré",
+    "serverInvalid": "Adresse invalide : utilisez hôte:port, ws://, wss://, http:// ou https://",
+    "nameAppliesNextConnection": "Le nouveau pseudo sera utilisé à la prochaine connexion.",
+    "playerNumber": "Joueur {number}",
+    "@playerNumber": {
+        "placeholders": {
+            "number": {
+                "type": "int"
+            }
+        }
+    },
+    "winnerIs": "Victoire de {name}",
+    "@winnerIs": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "hostRole": "Hôte · Joueur {number}",
+    "@hostRole": {
+        "placeholders": {
+            "number": {
+                "type": "int"
+            }
+        }
+    },
+    "guestRole": "Invité · Joueur {number}",
+    "@guestRole": {
+        "placeholders": {
+            "number": {
+                "type": "int"
+            }
+        }
+    },
+    "ping": "Ping {milliseconds} ms",
+    "@ping": {
+        "placeholders": {
+            "milliseconds": {
+                "type": "int"
+            }
+        }
+    },
+    "pingUnknown": "Ping -",
+    "playerNameEmpty": "Le pseudo est vide",
+    "playerNameTooLong": "Le pseudo dépasse {max} caractères",
+    "@playerNameTooLong": {
+        "placeholders": {
+            "max": {
+                "type": "int"
+            }
+        }
+    },
+    "statusDisconnected": "Déconnecté",
+    "statusConnecting": "Connexion au serveur…",
+    "statusConnected": "Connecté",
+    "statusWaitingToReconnect": "Connexion perdue, nouvel essai dans {seconds} s",
+    "@statusWaitingToReconnect": {
+        "placeholders": {
+            "seconds": {
+                "type": "double",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "statusUnreachable": "Serveur injoignable",
+    "statusReplaced": "Connexion reprise sur un autre appareil",
+    "statusProtocolMismatch": "Version de l'application trop ancienne",
+    "errorRoomNotFound": "Aucune partie avec ce code",
+    "errorRoomFull": "La partie est complète (4 joueurs)",
+    "errorGameInProgress": "La partie a déjà commencé",
+    "errorNotHost": "Seul l'hôte peut faire ça",
+    "errorNotReady": "Tous les joueurs doivent être prêts",
+    "errorRoomClosed": "L'hôte a quitté : la partie est fermée",
+    "errorUnknown": "Le serveur a refusé l'action",
+    "roomLost": "La partie n'existe plus (le serveur a redémarré ?)",
+    "sectionPlayer": "Joueur",
+    "sectionServer": "Serveur",
+    "sectionAppearance": "Apparence",
+    "sectionInGame": "En jeu",
+    "theme": "Thème",
+    "themeSystem": "Système",
+    "themeLight": "Clair",
+    "themeDark": "Sombre",
+    "language": "Langue",
+    "languageSystem": "Système",
+    "languageFrench": "Français",
+    "languageEnglish": "English",
+    "showPing": "Afficher le ping",
+    "showFps": "Afficher les images par seconde",
+    "hudSize": "Taille du HUD",
+    "hudSmall": "Petit",
+    "hudMedium": "Normal",
+    "hudLarge": "Grand",
+    "eliminated": "éliminé",
+    "fps": "{fps} i/s",
+    "@fps": {
+        "placeholders": {
+            "fps": {
+                "type": "int"
+            }
+        }
+    },
+    "bombsTooltip": "Bombes disponibles / maximum",
+    "rangeTooltip": "Portée des explosions",
+    "speedTooltip": "Vitesse (cases par seconde)",
+    "healthTooltip": "Vies",
+    "elapsedTooltip": "Durée de la partie"
+}
