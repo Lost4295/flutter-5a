@@ -40,6 +40,7 @@ void main() {
         expect(find.text(fr.createGame), findsOneWidget);
         expect(find.text('Brice'), findsOneWidget);
         expect(find.text(fr.connectionStatus(const Connecting(1))), findsOneWidget);
+        expect(MaterialLocalizations.of(tester.element(find.text(fr.createGame))), isA<MaterialLocalizationFr>());
         expect(transports.created, hasLength(1));
 
         await tester.pumpWidget(const SizedBox());
@@ -61,6 +62,10 @@ void main() {
         await tester.pump();
 
         expect(find.text(lookupAppLocalizations(const Locale('en')).createGame), findsOneWidget);
+        expect(
+            MaterialLocalizations.of(tester.element(find.text(lookupAppLocalizations(const Locale('en')).createGame))),
+            isA<MaterialLocalizationEn>(),
+        );
         await tester.pumpWidget(const SizedBox());
     });
 

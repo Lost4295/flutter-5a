@@ -23,7 +23,10 @@ final class BombermanApp extends ConsumerWidget {
             themeMode: preferences.themeMode,
             locale: preferences.language.locale,
             supportedLocales: supportedLocales,
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            localizationsDelegates: const [
+                ...GlobalMaterialLocalizations.delegates,
+                ...AppLocalizations.localizationsDelegates,
+            ],
             home: const AppFlow(),
         );
     }

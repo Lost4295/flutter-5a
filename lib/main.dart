@@ -2,27 +2,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'features/game/game_screen.dart';
 
-void main() {
-  WidgetsFlutterBinding.ensureInitialized();
+import 'app/bomberman_app.dart';
+import 'app/launch_options.dart';
+import 'network/settings/prefixed_settings_store.dart';
+import 'network/settings/shared_preferences_store.dart';
+import 'network/state/network_providers.dart';
 
-  runApp(const BombermanApp());
-}
+void main(List<String> arguments) {
+    final profile = profileFromArguments(arguments) ?? profileFromUrl(Uri.base);
 
-class BombermanApp extends StatelessWidget {
-  const BombermanApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'Bomberman Multiplayer',
-
-      theme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.dark,
-        colorSchemeSeed: Colors.orange,
-      ),
-
-      home: const GameScreen(),
+    runApp(
+        ProviderScope(
+            overrides: [
+                if (profile != null)
+                    settingsStoreProvider.overrideWithValue(PrefixedSettingsStore(SharedPreferencesStore(), profile)),
+            ],
+            child: BombermanApp(profile: profile),
+        ),
     );
 }
