@@ -11,6 +11,7 @@ class GameConstants {
 
   // Dimensions graphiques
   static const double tileSize = 48.0;
+  static const int goldenFlameRange = 15;
 
   // Simulation
   static const double targetUpdateRate = 60.0;
@@ -23,4 +24,9 @@ class GameConstants {
   // Joueurs
   static const double defaultPlayerSpeed = 3.0;
   static const int defaultPlayerHealth = 1;
+
+  // Bonus
+  static const double bonusSpawnChance = 0.3;
+  static const double flameDropChance = 0.02;
+  static const double vestDuration = 5.0;
 }

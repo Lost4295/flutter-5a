@@ -5,9 +5,15 @@ import 'package:bomberman_multiplayer/network/settings/network_settings.dart';
 import 'package:bomberman_multiplayer/network/settings/settings_store.dart';
 import 'package:bomberman_multiplayer/network/state/network_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+// This is a basic Flutter widget test.
+//
+// To perform an interaction with a widget in your test, use the WidgetTester
+// utility in the flutter_test package. For example, you can send tap and scroll
+// gestures. You can also use WidgetTester to find child widgets in the widget
+// tree, read text, and verify that the values of widget properties are correct.
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-
 import 'network/connection/fake_transport.dart';
 import 'support/l10n.dart';
 
