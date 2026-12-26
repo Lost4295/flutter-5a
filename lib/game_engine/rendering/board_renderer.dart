@@ -19,12 +19,18 @@ final class BoardRenderer {
     static const double _deathDuration = 0.6;
     static const double _flameFadeDuration = 0.2;
     static const double _hotBombTime = 1;
+    static const double _shieldWarningTime = 1.5;
+    static const double _pickupDuration = 0.9;
+    static const double _blockFallDuration = 0.3;
+    static const double _blockFallHeight = 2.5;
+    static const double _recoveryBlinksPerSecond = 8;
 
     final BoardCamera camera;
     final TileLayer tiles = TileLayer();
     final SpriteBatch _sprites = SpriteBatch();
     final Map<int, _PlayerAnimation> _animations = {};
     final List<PlayerView> _drawOrder = [];
+    final List<_Pickup> _pickups = [];
     Uint8List _flameGrid = Uint8List(0);
     double _time = 0;
 
@@ -33,8 +39,15 @@ final class BoardRenderer {
 
     int get spriteCount => _sprites.count;
 
+    /// Fait s'envoler l'icône du bonus au-dessus du joueur qui vient de le prendre.
+    void showPickup(int playerId, BonusKind kind) => _pickups.add(_Pickup(playerId, kind));
+
     void update(GameView view, {required int localPlayerId, required double dt}) {
         _time += dt;
+        for (final pickup in _pickups) {
+            pickup.age += dt;
+        }
+        _pickups.removeWhere((pickup) => pickup.age >= _pickupDuration);
         for (final player in view.players) {
             (_animations[player.id] ??= _PlayerAnimation(player)).update(player, dt);
             if (player.id == localPlayerId && player.isAlive) {
@@ -58,10 +71,13 @@ final class BoardRenderer {
         final atlas = this.atlas;
         if (atlas != null) {
             _sprites.begin();
+            _addBlockWarnings(view);
             _addBonuses(view);
             _addBombs(view);
             _addFlames(view);
             _addPlayers(view, atlas, localPlayerId);
+            _addPickups(view);
+            _addFallingBlocks(view);
             _sprites.draw(canvas, atlas);
         }
         canvas.restore();
@@ -71,6 +87,23 @@ final class BoardRenderer {
         tiles.dispose();
         atlas?.dispose();
         atlas = null;
+    }
+
+    void _addBlockWarnings(GameView view) {
+        for (final block in view.fallingBlocks) {
+            _sprites.add(SpriteAtlas.blockWarning, block.column + 0.5, block.row + 0.5);
+        }
+    }
+
+    /// Le bloc n'apparaît qu'à la fin de l'avertissement, pour ne pas cacher la case.
+    void _addFallingBlocks(GameView view) {
+        for (final block in view.fallingBlocks) {
+            final progress = block.remainingTime / _blockFallDuration;
+            if (progress < 1) {
+                final height = max(progress, 0.0) * _blockFallHeight;
+                _sprites.add(SpriteAtlas.fallingBlock, block.column + 0.5, block.row + 0.5 - height);
+            }
+        }
     }
 
     void _addBonuses(GameView view) {
@@ -148,15 +181,60 @@ final class BoardRenderer {
                 }
                 continue;
             }
+            // Clignote après avoir perdu une vie, tant que rien ne peut le toucher.
+            if (player.isRecovering && (_time * _recoveryBlinksPerSecond * 2).floor().isOdd) {
+                continue;
+            }
+            if (player.isSick) {
+                final pulse = 1 + 0.06 * sin(_time * 5);
+                _sprites.add(SpriteAtlas.sickAura, x, y - 0.03, scale: pulse, rotation: _time * 1.5);
+            }
             _sprites.add(SpriteAtlas.shadow, x, y);
             if (player.id == localPlayerId) {
                 _sprites.add(SpriteAtlas.localMarker, x, y);
             }
-            _sprites.add(atlas.player(player.id, player.facing, animation?.walkFrame ?? 0), x, y - 0.05);
+            final frame = animation?.walkFrame ?? 0;
+            _sprites.add(atlas.player(player.id, player.facing, frame), x, y - 0.05);
+            if (player.canKick) {
+                _sprites.add(SpriteAtlas.boots(player.facing, frame), x, y - 0.05);
+            }
+            _addShield(player, x, y);
+        }
+    }
+
+    void _addShield(PlayerView player, double x, double y) {
+        // Le bouclier clignote quand il est sur le point de disparaître.
+        final shield = player.shieldTime;
+        if (shield > _shieldWarningTime || (shield > 0 && (shield * 8).floor().isEven)) {
+            _sprites.add(SpriteAtlas.shield, x, y - 0.03, scale: 1 + 0.04 * sin(_time * 8));
+        }
+    }
+
+    void _addPickups(GameView view) {
+        for (final pickup in _pickups) {
+            for (final player in view.players) {
+                if (player.id == pickup.playerId) {
+                    final progress = pickup.age / _pickupDuration;
+                    _sprites.add(
+                        SpriteAtlas.bonus(pickup.kind),
+                        player.position.dx,
+                        player.position.dy - 0.55 - 0.6 * progress,
+                        scale: 0.9 - 0.4 * progress,
+                    );
+                }
+            }
         }
     }
 
     static int _fromBackToFront(PlayerView a, PlayerView b) => a.position.dy.compareTo(b.position.dy);
+}
+
+final class _Pickup {
+    _Pickup(this.playerId, this.kind);
+
+    final int playerId;
+    final BonusKind kind;
+    double age = 0;
 }
 
 final class _PlayerAnimation {

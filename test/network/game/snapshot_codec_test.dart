@@ -148,6 +148,27 @@ void main() {
             expect((bonus.id, bonus.row, bonus.column, bonus.kind), (9, 3, 5, BonusKind.flameUp));
         });
 
+        test('reads the effects of the bonuses, absent from older snapshots', () {
+            final data = asReceived(encodeSnapshot(runningGame().view, const []))
+                ..['p'] = [
+                    [0, 1.5, 1.5, 'down', true, 1, 1, 2, 3, 4.5, true, true, true],
+                    [1, 1.5, 1.5, 'down', true, 1, 1, 2, 3],
+                ];
+
+            final [first, second] = decodeSnapshot(data)!.view.players;
+
+            expect((first.shieldTime, first.canKick, first.isSick, first.isRecovering), (4.5, true, true, true));
+            expect((second.shieldTime, second.canKick, second.isSick, second.isRecovering), (0.0, false, false, false));
+        });
+
+        test('reads falling blocks, absent from older snapshots', () {
+            Map<String, Object?> valid() => asReceived(encodeSnapshot(runningGame().view, const []));
+
+            final block = decodeSnapshot(valid()..['z'] = [[1, 2, 0.5]])!.view.fallingBlocks.single;
+            expect((block.row, block.column, block.remainingTime), (1, 2, 0.5));
+            expect(decodeSnapshot(valid()..remove('z'))!.view.fallingBlocks, isEmpty);
+        });
+
         test('accepts whole numbers where decimals are expected', () {
             final data = asReceived(encodeSnapshot(runningGame().view, const []))
                 ..['p'] = [

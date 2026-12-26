@@ -13,6 +13,10 @@ final class SnapshotPlayer implements PlayerView {
         required this.bombCapacity,
         required this.explosionRange,
         required this.speed,
+        this.shieldTime = 0,
+        this.canKick = false,
+        this.isSick = false,
+        this.isRecovering = false,
     });
 
     @override
@@ -38,6 +42,18 @@ final class SnapshotPlayer implements PlayerView {
 
     @override
     final double speed;
+
+    @override
+    final double shieldTime;
+
+    @override
+    final bool canKick;
+
+    @override
+    final bool isSick;
+
+    @override
+    final bool isRecovering;
 }
 
 final class SnapshotBomb implements BombView {
@@ -90,6 +106,19 @@ final class SnapshotBonus implements BonusView {
     final BonusKind kind;
 }
 
+final class SnapshotFallingBlock implements FallingBlockView {
+    const SnapshotFallingBlock({required this.row, required this.column, required this.remainingTime});
+
+    @override
+    final int row;
+
+    @override
+    final int column;
+
+    @override
+    final double remainingTime;
+}
+
 final class SnapshotView implements GameView {
     SnapshotView({
         required this.tick,
@@ -100,6 +129,7 @@ final class SnapshotView implements GameView {
         required this.bombs,
         required this.flames,
         required this.bonuses,
+        this.fallingBlocks = const [],
         required this.isOver,
         required this.winnerId,
     });
@@ -126,6 +156,9 @@ final class SnapshotView implements GameView {
 
     @override
     final List<SnapshotBonus> bonuses;
+
+    @override
+    final List<SnapshotFallingBlock> fallingBlocks;
 
     @override
     final bool isOver;

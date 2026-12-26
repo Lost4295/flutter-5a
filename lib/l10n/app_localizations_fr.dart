@@ -174,8 +174,8 @@ class AppLocalizationsFr extends AppLocalizations {
       'Adresse invalide : utilisez hôte:port, ws://, wss://, http:// ou https://';
 
   @override
-  String get nameAppliesNextConnection =>
-      'Le nouveau pseudo sera utilisé à la prochaine connexion.';
+  String get playerNameHelp =>
+      'C\'est le nom que voient les autres joueurs.';
 
   @override
   String playerNumber(int number) {

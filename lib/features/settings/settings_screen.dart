@@ -81,7 +81,7 @@ final class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 maxLength: maxPlayerNameLength,
                                 decoration: InputDecoration(
                                     labelText: context.l10n.playerName,
-                                    helperText: context.l10n.nameAppliesNextConnection,
+                                    helperText: context.l10n.playerNameHelp,
                                 ),
                                 onSubmitted: (_) => _saveName(),
                             ),

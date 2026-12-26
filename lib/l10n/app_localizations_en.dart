@@ -173,8 +173,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Invalid address: use host:port, ws://, wss://, http:// or https://';
 
   @override
-  String get nameAppliesNextConnection =>
-      'The new name will be used on the next connection.';
+  String get playerNameHelp =>
+      'This is the name other players see.';
 
   @override
   String playerNumber(int number) {

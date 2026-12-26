@@ -29,6 +29,10 @@ String encodeSnapshot(GameView view, Iterable<GameEvent> events) {
                     player.bombCapacity,
                     player.explosionRange,
                     _round(player.speed),
+                    _round(player.shieldTime),
+                    player.canKick,
+                    player.isSick,
+                    player.isRecovering,
                 ],
         ],
         'b': [
@@ -40,6 +44,9 @@ String encodeSnapshot(GameView view, Iterable<GameEvent> events) {
         ],
         'o': [
             for (final bonus in view.bonuses) [bonus.id, bonus.row, bonus.column, bonus.kind.name],
+        ],
+        'z': [
+            for (final block in view.fallingBlocks) [block.row, block.column, _round(block.remainingTime)],
         ],
         'e': [for (final event in events) _encodeEvent(event)],
         'over': view.isOver,
@@ -70,7 +77,12 @@ DecodedSnapshot? decodeSnapshot(Map<String, Object?> data) {
         final bombs = _decodeAll(rawBombs, _decodeBomb);
         final flames = _decodeAll(rawFlames, _decodeFlame);
         final bonuses = _decodeAll(rawBonuses, _decodeBonus);
-        if (players == null || bombs == null || flames == null || bonuses == null) {
+        // Absent des snapshots d'une ancienne version : la zone ne bouge pas.
+        final fallingBlocks = switch (data['z']) {
+            final List<Object?> blocks => _decodeAll(blocks, _decodeFallingBlock),
+            _ => const <SnapshotFallingBlock>[],
+        };
+        if (players == null || bombs == null || flames == null || bonuses == null || fallingBlocks == null) {
             return null;
         }
 
@@ -84,6 +96,7 @@ DecodedSnapshot? decodeSnapshot(Map<String, Object?> data) {
                 bombs: bombs,
                 flames: flames,
                 bonuses: bonuses,
+                fallingBlocks: fallingBlocks,
                 isOver: isOver,
                 winnerId: winnerId,
             ),
@@ -169,11 +182,22 @@ SnapshotPlayer? _decodePlayer(Object? json) {
         final int bombCapacity,
         final int explosionRange,
         final num speed,
+        ...final effects,
     ]) {
         final facing = Direction.values.asNameMap()[facingName];
         if (facing == null) {
             return null;
         }
+        // Absents des snapshots d'une ancienne version : aucun effet.
+        final (shieldTime, canKick, isSick, isRecovering) = switch (effects) {
+            [final num shieldTime, final bool canKick, final bool isSick, final bool isRecovering, ...] => (
+                shieldTime.toDouble(),
+                canKick,
+                isSick,
+                isRecovering,
+            ),
+            _ => (0.0, false, false, false),
+        };
         return SnapshotPlayer(
             id: id,
             position: Offset(x.toDouble(), y.toDouble()),
@@ -183,6 +207,10 @@ SnapshotPlayer? _decodePlayer(Object? json) {
             bombCapacity: bombCapacity,
             explosionRange: explosionRange,
             speed: speed.toDouble(),
+            shieldTime: shieldTime,
+            canKick: canKick,
+            isSick: isSick,
+            isRecovering: isRecovering,
         );
     }
     return null;
@@ -204,6 +232,14 @@ SnapshotFlame? _decodeFlame(Object? json) {
     return switch (json) {
         [final int row, final int column, final num remainingTime] =>
             SnapshotFlame(row: row, column: column, remainingTime: remainingTime.toDouble()),
+        _ => null,
+    };
+}
+
+SnapshotFallingBlock? _decodeFallingBlock(Object? json) {
+    return switch (json) {
+        [final int row, final int column, final num remainingTime] =>
+            SnapshotFallingBlock(row: row, column: column, remainingTime: remainingTime.toDouble()),
         _ => null,
     };
 }

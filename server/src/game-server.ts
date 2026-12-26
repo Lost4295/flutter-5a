@@ -164,8 +164,13 @@ export class GameServer {
             return;
         }
 
-        if (this.clients.findByConnection(connection) !== undefined) {
-            this.logger.warn(`[ws] duplicate hello ignored (${connection.address})`);
+        const known = this.clients.findByConnection(connection);
+        if (known !== undefined) {
+            if (known.id === message.clientId) {
+                this.rename(known, message.name);
+            } else {
+                this.logger.warn(`[ws] duplicate hello ignored (${connection.address})`);
+            }
             return;
         }
 
@@ -189,6 +194,18 @@ export class GameServer {
         });
         if (room !== undefined && (cameBack || renamed)) {
             this.broadcastRoomState(room, message.clientId);
+        }
+    }
+
+    private rename(client: Client, name: string): void {
+        if (client.name === name) {
+            return;
+        }
+        this.logger.info(`[ws] ${client.name} is now called ${name}`);
+        this.clients.register(client.id, name, client.connection);
+        const room = this.roomOf(client.id);
+        if (room !== undefined && room.rename(client.id, name)) {
+            this.broadcastRoomState(room);
         }
     }
 

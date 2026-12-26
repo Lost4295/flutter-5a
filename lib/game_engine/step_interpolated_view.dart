@@ -92,6 +92,9 @@ final class StepInterpolatedView implements GameView {
     List<BonusView> get bonuses => _source.bonuses;
 
     @override
+    List<FallingBlockView> get fallingBlocks => _source.fallingBlocks;
+
+    @override
     bool get isOver => _source.isOver;
 
     @override
@@ -126,6 +129,18 @@ final class _StepPlayer implements PlayerView {
 
     @override
     double get speed => source.speed;
+
+    @override
+    double get shieldTime => source.shieldTime;
+
+    @override
+    bool get canKick => source.canKick;
+
+    @override
+    bool get isSick => source.isSick;
+
+    @override
+    bool get isRecovering => source.isRecovering;
 }
 
 final class _StepBomb implements BombView {

@@ -90,6 +90,18 @@ void main() {
             expect(harness.connection, same(first));
         });
 
+        test('tells the server about a new name at once', () async {
+            final harness = NetworkTestHarness();
+            await harness.connect();
+            harness.container.listen(serverConnectionProvider, (_, _) {});
+
+            await harness.container.read(networkConfigProvider.notifier).setPlayerName('Alice');
+            await settle();
+
+            final hellos = harness.transport.sentMessages.where((message) => message['t'] == 'hello');
+            expect(hellos.map((message) => message['name']), ['Brice', 'Alice']);
+        });
+
         test('says hello with the current name after a reconnection', () async {
             final harness = NetworkTestHarness();
             await harness.connect();

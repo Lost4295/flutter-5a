@@ -18,6 +18,9 @@ abstract interface class GameView {
     List<FlameView> get flames;
     List<BonusView> get bonuses;
 
+    /// Blocs incassables sur le point de tomber, quand la zone se réduit.
+    List<FallingBlockView> get fallingBlocks;
+
     bool get isOver;
 
     int? get winnerId;
@@ -36,6 +39,23 @@ abstract interface class PlayerView {
     int get explosionRange;
 
     double get speed;
+
+    /// Durée d'invincibilité restante, en secondes ; 0 sans gilet.
+    double get shieldTime;
+
+    bool get canKick;
+
+    bool get isSick;
+
+    /// Vrai pendant l'invincibilité qui suit la perte d'une vie.
+    bool get isRecovering;
+}
+
+abstract interface class FallingBlockView {
+    int get row;
+    int get column;
+
+    double get remainingTime;
 }
 
 abstract interface class BombView {

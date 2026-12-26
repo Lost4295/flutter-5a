@@ -24,6 +24,15 @@ class GameConstants {
   // Joueurs
   static const double defaultPlayerSpeed = 3.0;
   static const int defaultPlayerHealth = 1;
+  static const double playerRadius = 16.0;
+
+  // Invincibilité après avoir perdu une vie, le temps de se mettre à l'abri
+  static const double recoveryDuration = 2.0;
+
+  // Réduction de la zone de jeu (en secondes)
+  static const double zoneStartTime = 120.0;
+  static const double zoneBlockInterval = 0.4;
+  static const double zoneWarningTime = 1.0;
 
   // Bonus
   static const double bonusSpawnChance = 0.3;

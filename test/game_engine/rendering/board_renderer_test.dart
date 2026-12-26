@@ -102,6 +102,105 @@ void main() {
         expect(spritesWithBonusOn(TileType.empty), 1);
     });
 
+    test('shows the shield, the kick and the disease around the player', () async {
+        renderer.atlas = await SpriteAtlas.load(colors);
+
+        int spritesFor({double shieldTime = 0, bool canKick = false, bool isSick = false}) {
+            final view = SnapshotView(
+                tick: 1,
+                rows: 3,
+                columns: 3,
+                tiles: List.filled(9, TileType.empty),
+                players: [
+                    SnapshotPlayer(
+                        id: 0,
+                        position: const Offset(1.5, 1.5),
+                        facing: Direction.down,
+                        isAlive: true,
+                        health: 1,
+                        bombCapacity: 1,
+                        explosionRange: 2,
+                        speed: 3,
+                        shieldTime: shieldTime,
+                        canKick: canKick,
+                        isSick: isSick,
+                    ),
+                ],
+                bombs: const [],
+                flames: const [],
+                bonuses: const [],
+                isOver: false,
+                winnerId: null,
+            );
+            final recorder = PictureRecorder();
+            renderer.render(Canvas(recorder), boardSize, view, localPlayerId: 0);
+            recorder.endRecording().dispose();
+            return renderer.spriteCount;
+        }
+
+        final plain = spritesFor();
+        expect(spritesFor(shieldTime: 4), plain + 1);
+        expect(spritesFor(canKick: true), plain + 1);
+        expect(spritesFor(isSick: true), plain + 1);
+        expect(spritesFor(shieldTime: 1.0), plain + 1);
+        expect(spritesFor(shieldTime: 0.9), plain, reason: 'blinks before it ends');
+    });
+
+    test('blinks a player who just lost a life', () async {
+        renderer.atlas = await SpriteAtlas.load(colors);
+        final view = SnapshotView(
+            tick: 1,
+            rows: 1,
+            columns: 1,
+            tiles: const [TileType.empty],
+            players: const [
+                SnapshotPlayer(
+                    id: 0,
+                    position: Offset(0.5, 0.5),
+                    facing: Direction.down,
+                    isAlive: true,
+                    health: 1,
+                    bombCapacity: 1,
+                    explosionRange: 2,
+                    speed: 3,
+                    isRecovering: true,
+                ),
+            ],
+            bombs: const [],
+            flames: const [],
+            bonuses: const [],
+            fallingBlocks: const [],
+            isOver: false,
+            winnerId: null,
+        );
+
+        final counts = <int>{};
+        for (var frame = 0; frame < 60; frame++) {
+            renderer.update(view, localPlayerId: 0, dt: dt);
+            final recorder = PictureRecorder();
+            renderer.render(Canvas(recorder), boardSize, view, localPlayerId: 0);
+            recorder.endRecording().dispose();
+            counts.add(renderer.spriteCount);
+        }
+
+        expect(counts, {0, 3});
+    });
+
+    test('shows a collected bonus above the player for a moment', () async {
+        renderer.atlas = await SpriteAtlas.load(colors);
+        advance(1);
+        renderFrame();
+        final before = renderer.spriteCount;
+
+        renderer.showPickup(0, BonusKind.vest);
+        renderFrame();
+        expect(renderer.spriteCount, before + 1);
+
+        advance(60);
+        renderFrame();
+        expect(renderer.spriteCount, before);
+    });
+
     test('stops drawing an eliminated player after the animation', () async {
         renderer.atlas = await SpriteAtlas.load(colors);
         simulation.apply(0, const PlaceBombCommand());

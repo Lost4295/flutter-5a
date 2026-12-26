@@ -413,11 +413,11 @@ abstract class AppLocalizations {
   /// **'Adresse invalide : utilisez hôte:port, ws://, wss://, http:// ou https://'**
   String get serverInvalid;
 
-  /// No description provided for @nameAppliesNextConnection.
+  /// No description provided for @playerNameHelp.
   ///
   /// In fr, this message translates to:
-  /// **'Le nouveau pseudo sera utilisé à la prochaine connexion.'**
-  String get nameAppliesNextConnection;
+  /// **'C\'est le nom que voient les autres joueurs.'**
+  String get playerNameHelp;
 
   /// No description provided for @playerNumber.
   ///

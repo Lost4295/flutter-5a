@@ -13,10 +13,16 @@ import 'package:flutter_test/flutter_test.dart';
 
 const dt = GameConstants.fixedDeltaTime;
 
-EngineGameSimulation newGame({int players = 2, int seed = 1, double crateDensity = 0}) {
+EngineGameSimulation newGame({
+    int players = 2,
+    int seed = 1,
+    double crateDensity = 0,
+    double zoneStartTime = GameConstants.zoneStartTime,
+}) {
     return EngineGameSimulation(
         GameSetup(seed: seed, players: [for (var i = 0; i < players; i++) PlayerSlot(playerId: i, spawnIndex: i)]),
         crateDensity: crateDensity,
+        zoneStartTime: zoneStartTime,
     );
 }
 
@@ -162,6 +168,59 @@ void main() {
             expect(game.players.first.speed, greaterThan(speed));
         });
 
+        final effects = <BonusType, bool Function(PlayerView player)>{
+            BonusType.bombCapacity: (player) => player.bombCapacity == 2,
+            BonusType.explosionRange: (player) => player.explosionRange == GameConstants.defaultExplosionRange + 1,
+            BonusType.speed: (player) => player.speed > GameConstants.defaultPlayerSpeed,
+            BonusType.goldenFlame: (player) => player.explosionRange == GameConstants.goldenFlameRange,
+            BonusType.vest: (player) => player.shieldTime > 0,
+            BonusType.kick: (player) => player.canKick,
+            BonusType.disease: (player) => player.isSick,
+            BonusType.extraLife: (player) => player.health == 2,
+        };
+        for (final type in BonusType.values) {
+            test('${type.name} has an effect the guests can see', () {
+                final game = newGame();
+                expect(effects[type]!(game.players.first), isFalse);
+
+                dropBonus(game, type, row: 1, column: 1);
+                game.step(dt);
+
+                final json = jsonDecode(encodeSnapshot(game, const [])) as Map<String, Object?>;
+                expect(effects[type]!(decodeSnapshot(json)!.view.players.first), isTrue);
+            });
+        }
+
+        test('the shield protects from an explosion, then runs out', () {
+            final game = newGame()..apply(0, const PlaceBombCommand());
+            run(game, GameConstants.bombExplosionDelay - 0.5);
+            dropBonus(game, BonusType.vest, row: 1, column: 1);
+
+            final events = run(game, 1.5);
+            expect(events.whereType<BombExploded>(), hasLength(1));
+            expect(game.players.first.isAlive, isTrue);
+
+            run(game, GameConstants.vestDuration);
+            expect(game.players.first.shieldTime, 0);
+        });
+
+        test('the kick pushes a bomb away', () {
+            final game = newGame();
+            game.state.players.first.hasKick = true;
+            game
+                ..apply(0, const MoveCommand(Direction.right));
+            run(game, 0.4);
+            game.apply(0, const PlaceBombCommand());
+            game.step(dt);
+            final placed = game.bombs.single.position.dx;
+            game.apply(0, const MoveCommand(Direction.left));
+            run(game, 0.4);
+            game.apply(0, const MoveCommand(Direction.right));
+            run(game, 0.8);
+
+            expect(game.bombs.single.position.dx, greaterThan(placed + 1));
+        });
+
         test('an extra life turns an elimination into a hit', () {
             final game = newGame();
             dropBonus(game, BonusType.extraLife, row: 1, column: 1);
@@ -174,6 +233,37 @@ void main() {
             expect(events.whereType<PlayerHit>().single.remainingHealth, 1);
             expect(events.whereType<PlayerEliminated>(), isEmpty);
             expect(game.isOver, isFalse);
+        });
+
+        test('losing a life leaves the player untouchable for a moment, then vulnerable again', () {
+            final game = newGame()..apply(0, const PlaceBombCommand());
+            final player = game.state.players.first
+                ..health = 3
+                ..bombCapacity = 2;
+            run(game, 1);
+            game.state.bombSystem.bombs.first.position += const Offset(GameConstants.tileSize, 0);
+            game.apply(0, const PlaceBombCommand());
+            game.step(dt);
+            game.state.bombSystem.bombs.last.remainingTime += 0.2;
+            run(game, GameConstants.bombExplosionDelay - 1);
+            expect(player.health, 2);
+            expect(game.players.first.isRecovering, isTrue);
+
+            run(game, 1.5);
+            expect(player.health, 2, reason: 'the second bomb exploded during the recovery');
+            expect(game.bombs, isEmpty);
+
+            run(game, 1);
+            expect(game.players.first.isRecovering, isFalse);
+            game.apply(0, const PlaceBombCommand());
+            run(game, GameConstants.bombExplosionDelay + 0.1);
+            expect(player.health, 1);
+            expect(game.isOver, isFalse);
+
+            run(game, GameConstants.recoveryDuration);
+            game.apply(0, const PlaceBombCommand());
+            run(game, GameConstants.bombExplosionDelay + 0.1);
+            expect((game.isOver, game.winnerId), (true, 1));
         });
 
         test('all reach the guests through a snapshot', () {
@@ -194,6 +284,68 @@ void main() {
 
         test('every engine bonus has its own kind', () {
             expect(BonusType.values.map(bonusKindOf).toSet(), hasLength(BonusKind.values.length));
+        });
+    });
+
+    group('shrinking zone', () {
+        test('starts after two minutes with a warning on the first tile', () {
+            final game = newGame();
+            run(game, 119.9);
+            expect(game.fallingBlocks, isEmpty);
+
+            run(game, 0.2);
+            expect((game.fallingBlocks.single.row, game.fallingBlocks.single.column), (1, 1));
+            expect(game.tileAt(1, 1), TileType.empty);
+        });
+
+        test('crushes a player who stays there, whatever the lives and the shield', () {
+            final game = newGame(zoneStartTime: 0);
+            game.state.players.first
+                ..health = 5
+                ..invincibilityTimer = 60;
+
+            final events = run(game, GameConstants.zoneWarningTime + 0.1);
+
+            expect(game.tileAt(1, 1), TileType.indestructibleWall);
+            expect(events.whereType<PlayerEliminated>().single.playerId, 0);
+            expect((game.isOver, game.winnerId), (true, 1));
+        });
+
+        test('does not trap a player standing across two tiles', () {
+            final game = newGame(zoneStartTime: 0);
+            game.state.players.first.position = const Offset(2 * GameConstants.tileSize + 2, 1.5 * GameConstants.tileSize);
+            run(game, GameConstants.zoneWarningTime + 0.05);
+            expect(game.tileAt(1, 1), TileType.indestructibleWall);
+            expect(game.players.first.isAlive, isTrue);
+
+            final before = game.players.first.position.dx;
+            game.apply(0, const MoveCommand(Direction.right));
+            run(game, 0.2);
+            expect(game.players.first.position.dx, greaterThan(before + 0.3));
+        });
+
+        test('replaces crates, bombs and bonuses', () {
+            final game = newGame(zoneStartTime: 0, crateDensity: 1);
+            game.state.players.first.position = const Offset(1.5, 2.5) * GameConstants.tileSize;
+            dropBonus(game, BonusType.speed, row: 1, column: 1);
+            expect(game.tileAt(1, 3), TileType.destructibleWall);
+
+            run(game, GameConstants.zoneWarningTime + GameConstants.zoneBlockInterval * 2 + 0.1);
+
+            expect(game.bonuses, isEmpty);
+            expect(game.tileAt(1, 3), TileType.indestructibleWall);
+        });
+
+        test('always ends the game', () {
+            final game = newGame(zoneStartTime: 0);
+            for (final player in game.state.players) {
+                player.position = Offset(player.id == 0 ? 7.5 : 8.5, 7.5) * GameConstants.tileSize;
+            }
+
+            run(game, 60);
+
+            expect(game.isOver, isTrue);
+            expect(game.winnerId, isNotNull);
         });
     });
 

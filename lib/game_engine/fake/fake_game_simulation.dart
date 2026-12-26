@@ -44,6 +44,18 @@ final class FakePlayer implements PlayerView {
     @override
     double speed = GameConstants.defaultPlayerSpeed;
 
+    @override
+    double get shieldTime => 0;
+
+    @override
+    bool get canKick => false;
+
+    @override
+    bool get isSick => false;
+
+    @override
+    bool get isRecovering => false;
+
     bool get isMoving => targetRow != null;
 
     int get occupiedRow => progress < 0.5 || targetRow == null ? row : targetRow!;
@@ -151,6 +163,9 @@ final class FakeGameSimulation implements GameSimulation, GameView {
 
     @override
     List<BonusView> get bonuses => const [];
+
+    @override
+    List<FallingBlockView> get fallingBlocks => const [];
 
     @override
     bool get isOver => _isOver;

@@ -39,7 +39,7 @@ final class NetworkGameScreen extends ConsumerStatefulWidget {
 final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> with SingleTickerProviderStateMixin {
     late final Ticker _ticker;
     late final KeyboardControls _controls;
-    late final StreamSubscription<GameEvent> _haptics;
+    late final StreamSubscription<GameEvent> _events;
     final _frame = ValueNotifier<int>(0);
     final _ready = ValueNotifier<bool>(false);
     final _stalled = ValueNotifier<bool>(false);
@@ -56,11 +56,18 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
     void initState() {
         super.initState();
         _controls = KeyboardControls(_session.sendCommand);
-        _haptics = _session.events.listen((event) => playHaptics(event, localPlayerId: _session.localPlayerId));
+        _events = _session.events.listen(_onEvent);
         _ready.value = _session.isReady;
         _stalled.value = _session.isWaiting;
         _ticker = createTicker(_onTick)..start();
         unawaited(_loadSprites());
+    }
+
+    void _onEvent(GameEvent event) {
+        playHaptics(event, localPlayerId: _session.localPlayerId);
+        if (event case BonusCollected(:final playerId, :final kind)) {
+            _renderer.showPickup(playerId, kind);
+        }
     }
 
     Future<void> _loadSprites() async {
@@ -100,7 +107,7 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
     @override
     void dispose() {
         _ticker.dispose();
-        unawaited(_haptics.cancel());
+        unawaited(_events.cancel());
         _frame.dispose();
         _ready.dispose();
         _stalled.dispose();

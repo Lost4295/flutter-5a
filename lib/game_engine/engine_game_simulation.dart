@@ -9,6 +9,7 @@ import 'models/bonus.dart';
 import 'models/player.dart';
 import 'models/tile_type.dart';
 import 'systems/player_input_system.dart';
+import 'systems/zone_system.dart';
 
 const double _tileSize = GameConstants.tileSize;
 
@@ -18,9 +19,13 @@ const double _tileSize = GameConstants.tileSize;
 /// Le moteur compte en pixels et modifie ses objets ; le contrat compte en
 /// cases et annonce ce qui s'est passé sous forme d'événements.
 final class EngineGameSimulation implements GameSimulation, GameView {
-    EngineGameSimulation(GameSetup setup, {double crateDensity = defaultCrateDensity})
-        : state = GameState.forMatch(setup, crateDensity: crateDensity),
-          _random = Random(setup.seed) {
+    EngineGameSimulation(
+        GameSetup setup, {
+        double crateDensity = defaultCrateDensity,
+        double zoneStartTime = GameConstants.zoneStartTime,
+    }) : state = GameState.forMatch(setup, crateDensity: crateDensity),
+         _random = Random(setup.seed) {
+        _zone = ZoneSystem(state.map, startTime: zoneStartTime);
         for (final player in state.players) {
             _players.add(_EnginePlayer(player));
         }
@@ -34,12 +39,14 @@ final class EngineGameSimulation implements GameSimulation, GameView {
     static const double _maxAutoBombDelay = 16;
 
     final GameState state;
+    late final ZoneSystem _zone;
     final Random _random;
     final PlayerInputSystem _input = PlayerInputSystem();
     final List<_EnginePlayer> _players = [];
     final List<_EngineBomb> _bombs = [];
     final List<_EngineFlame> _flames = [];
     final List<_EngineBonus> _bonuses = [];
+    final List<_EngineFallingBlock> _fallingBlocks = [];
     final List<GameEvent> _events = [];
     final List<GameEvent> _collected = [];
     int _tick = 0;
@@ -72,6 +79,9 @@ final class EngineGameSimulation implements GameSimulation, GameView {
 
     @override
     List<BonusView> get bonuses => _bonuses;
+
+    @override
+    List<FallingBlockView> get fallingBlocks => _fallingBlocks;
 
     @override
     bool get isOver => _isOver;
@@ -111,6 +121,7 @@ final class EngineGameSimulation implements GameSimulation, GameView {
                 _placeBombs(player, dt);
             }
         }
+        _zone.update(dt, state.map, state.players, state.bombSystem, state.bonusSystem);
         final armedBombs = [for (final bomb in state.bombSystem.bombs) bomb.id];
 
         state.update(dt);
@@ -202,6 +213,10 @@ final class EngineGameSimulation implements GameSimulation, GameView {
         _bonuses
             ..clear()
             ..addAll(state.bonusSystem.bonuses.map(_EngineBonus.new));
+
+        _fallingBlocks
+            ..clear()
+            ..addAll(_zone.falling.map(_EngineFallingBlock.new));
 
         // Deux bombes peuvent enflammer la même case : une seule flamme suffit.
         _flames.clear();
@@ -314,6 +329,18 @@ final class _EnginePlayer implements PlayerView {
         final slowdown = source.diseaseEffect == DiseaseEffect.slow ? 0.5 : 1.0;
         return GameConstants.defaultPlayerSpeed * source.speedMultiplier * slowdown;
     }
+
+    @override
+    double get shieldTime => source.invincibilityTimer;
+
+    @override
+    bool get canKick => source.hasKick;
+
+    @override
+    bool get isSick => source.hasDisease;
+
+    @override
+    bool get isRecovering => source.recoveryTimer > 0;
 }
 
 final class _EngineBomb implements BombView {
@@ -345,6 +372,21 @@ final class _EngineFlame implements FlameView {
 
     @override
     double remainingTime;
+}
+
+final class _EngineFallingBlock implements FallingBlockView {
+    _EngineFallingBlock(this._source);
+
+    final FallingBlock _source;
+
+    @override
+    int get row => _source.row;
+
+    @override
+    int get column => _source.column;
+
+    @override
+    double get remainingTime => _source.remainingTime;
 }
 
 final class _EngineBonus implements BonusView {
