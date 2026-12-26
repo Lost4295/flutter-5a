@@ -100,6 +100,27 @@ void main() {
         await tester.pumpWidget(const SizedBox());
     });
 
+    for (final (name, size) in [('portrait', const Size(390, 780)), ('landscape', const Size(780, 390))]) {
+        testWidgets('can be played with the touch controls on a phone in $name', (tester) async {
+            await tester.binding.setSurfaceSize(size);
+            addTearDown(() => tester.binding.setSurfaceSize(null));
+            final session = await connectedHostSession(tester);
+            await showGame(tester, session);
+            await playFrames(tester, 2);
+
+            final pad = tester.getCenter(find.byKey(const Key('touch-pad')));
+            final finger = await tester.startGesture(pad + const Offset(0, 50));
+            await playFrames(tester, 20);
+            await finger.up();
+            await tester.tap(find.byKey(const Key('touch-bomb')));
+            await playFrames(tester, 2);
+
+            expect(hostPosition(session).dy, greaterThan(1.5));
+            expect(session.view.bombs, hasLength(1));
+            await tester.pumpWidget(const SizedBox());
+        });
+    }
+
     testWidgets('offers to go back home when the game stops outside of a room', (tester) async {
         final session = await connectedHostSession(tester);
         await showGame(tester, session, running: false);

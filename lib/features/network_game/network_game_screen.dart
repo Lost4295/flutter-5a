@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/player_colors.dart';
+import '../../game_engine/contracts/game_event.dart';
 import '../../game_engine/rendering/board_renderer.dart';
 import '../../game_engine/rendering/sprite_atlas.dart';
 import '../../l10n/l10n.dart';
@@ -19,10 +20,12 @@ import '../../network/state/lobby_controller.dart';
 import '../../network/state/lobby_state.dart';
 import '../../network/state/network_providers.dart';
 import 'board_painter.dart';
+import 'game_haptics.dart';
 import 'game_wait.dart';
 import 'hud/hud_state.dart';
 import 'hud/hud_widgets.dart';
 import 'keyboard_controls.dart';
+import 'touch_controls.dart';
 
 final class NetworkGameScreen extends ConsumerStatefulWidget {
     const NetworkGameScreen({super.key, required this.session});
@@ -36,6 +39,7 @@ final class NetworkGameScreen extends ConsumerStatefulWidget {
 final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> with SingleTickerProviderStateMixin {
     late final Ticker _ticker;
     late final KeyboardControls _controls;
+    late final StreamSubscription<GameEvent> _haptics;
     final _frame = ValueNotifier<int>(0);
     final _ready = ValueNotifier<bool>(false);
     final _stalled = ValueNotifier<bool>(false);
@@ -52,6 +56,7 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
     void initState() {
         super.initState();
         _controls = KeyboardControls(_session.sendCommand);
+        _haptics = _session.events.listen((event) => playHaptics(event, localPlayerId: _session.localPlayerId));
         _ready.value = _session.isReady;
         _stalled.value = _session.isWaiting;
         _ticker = createTicker(_onTick)..start();
@@ -95,6 +100,7 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
     @override
     void dispose() {
         _ticker.dispose();
+        unawaited(_haptics.cancel());
         _frame.dispose();
         _ready.dispose();
         _stalled.dispose();
@@ -131,6 +137,7 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
 
     Widget _layout(BoxConstraints constraints, bool finished) {
         final wide = constraints.maxWidth >= 720 && constraints.maxWidth > constraints.maxHeight;
+        final touch = usesTouchControls && !finished;
         final board = Stack(
             fit: StackFit.expand,
             children: [
@@ -144,6 +151,8 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
                     ),
                 ),
                 _WaitBanner(session: _session, ready: _ready, stalled: _stalled, finished: finished),
+                if (touch && wide)
+                    Positioned(left: 0, right: 0, bottom: 0, child: TouchControls(onCommand: _session.sendCommand)),
             ],
         );
 
@@ -173,6 +182,7 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
                           )
                         : board,
                 ),
+                if (touch && !wide) TouchControls(onCommand: _session.sendCommand),
             ],
         );
     }
