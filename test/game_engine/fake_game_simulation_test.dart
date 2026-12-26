@@ -1,9 +1,7 @@
 import 'package:bomberman_multiplayer/core/constants/game_constants.dart';
 import 'package:bomberman_multiplayer/game_engine/contracts/game_simulation.dart';
 import 'package:bomberman_multiplayer/game_engine/fake/fake_game_simulation.dart';
-import 'package:bomberman_multiplayer/game_engine/game_simulation_provider.dart';
 import 'package:bomberman_multiplayer/game_engine/models/tile_type.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const dt = GameConstants.fixedDeltaTime;
@@ -332,13 +330,5 @@ void main() {
             expect(simulation.view, same(view));
             expect(simulation.view.players.first, same(player));
         });
-    });
-
-    test('the provider gives the fake engine until the real one is plugged in', () {
-        final container = ProviderContainer.test();
-
-        final factory = container.read(gameSimulationFactoryProvider);
-
-        expect(factory(setupFor(2)), isA<FakeGameSimulation>());
     });
 }

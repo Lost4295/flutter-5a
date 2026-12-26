@@ -11,7 +11,8 @@ import '../contracts/player_command.dart';
 final class SpriteAtlas {
     SpriteAtlas._(this.image, this._playerColorCount);
 
-    static const int _cellsPerSide = 8;
+    static const int _columns = 8;
+    static const int _rows = 9;
     static const double cellSize = 96;
 
     /// Pixels de l'atlas par case ; la cellule déborde de la case de 20 %.
@@ -27,7 +28,7 @@ final class SpriteAtlas {
     static const int _flameHorizontal = 6;
     static const int _flameVertical = 8;
     static const int _bonus = 10;
-    static const int _players = 16;
+    static const int _players = 24;
 
     final Image image;
     final int _playerColorCount;
@@ -43,9 +44,9 @@ final class SpriteAtlas {
 
     int player(int id, Direction facing, int frame) => _playerCell(id % _playerColorCount, facing, frame);
 
-    static double cellLeft(int sprite) => (sprite % _cellsPerSide) * cellSize;
+    static double cellLeft(int sprite) => (sprite % _columns) * cellSize;
 
-    static double cellTop(int sprite) => (sprite ~/ _cellsPerSide) * cellSize;
+    static double cellTop(int sprite) => (sprite ~/ _columns) * cellSize;
 
     static int _playerCell(int color, Direction facing, int frame) {
         return _players + (color * Direction.values.length + facing.index) * walkFrames + frame;
@@ -56,9 +57,10 @@ final class SpriteAtlas {
         final recorder = PictureRecorder();
         _paintAll(Canvas(recorder), playerColors);
         final picture = recorder.endRecording();
-        final side = (_cellsPerSide * cellSize).toInt();
+        final width = (_columns * cellSize).toInt();
+        final height = (_rows * cellSize).toInt();
         try {
-            return SpriteAtlas._(await picture.toImage(side, side), playerColors.length);
+            return SpriteAtlas._(await picture.toImage(width, height), playerColors.length);
         } finally {
             picture.dispose();
         }
@@ -170,6 +172,11 @@ final class SpriteAtlas {
             BonusKind.extraBomb => const Color(0xFF1976D2),
             BonusKind.flameUp => const Color(0xFFE64A19),
             BonusKind.speedUp => const Color(0xFF388E3C),
+            BonusKind.goldenFlame => const Color(0xFFF9A825),
+            BonusKind.vest => const Color(0xFF7B1FA2),
+            BonusKind.kick => const Color(0xFF00838F),
+            BonusKind.disease => const Color(0xFF37474F),
+            BonusKind.extraLife => const Color(0xFFD81B60),
         };
         canvas
             ..drawRRect(_box(0, 0, 0.76, 0.76, 0.16), _fill(white))
@@ -180,7 +187,7 @@ final class SpriteAtlas {
                 canvas
                     ..drawCircle(const Offset(-0.03, 0.05), 0.18, _fill(white))
                     ..drawLine(const Offset(0.08, -0.1), const Offset(0.18, -0.2), _stroke(white, 0.06));
-            case BonusKind.flameUp:
+            case BonusKind.flameUp || BonusKind.goldenFlame:
                 final flame = Path()
                     ..moveTo(0.02, -0.26)
                     ..quadraticBezierTo(0.24, 0, 0.18, 0.12)
@@ -199,6 +206,41 @@ final class SpriteAtlas {
                     ..lineTo(0.01, -0.06)
                     ..close();
                 canvas.drawPath(bolt, _fill(white));
+            case BonusKind.vest:
+                final shield = Path()
+                    ..moveTo(0, -0.25)
+                    ..lineTo(0.2, -0.17)
+                    ..quadraticBezierTo(0.2, 0.14, 0, 0.26)
+                    ..quadraticBezierTo(-0.2, 0.14, -0.2, -0.17)
+                    ..close();
+                canvas.drawPath(shield, _fill(white));
+            case BonusKind.kick:
+                final boot = Path()
+                    ..moveTo(-0.16, -0.24)
+                    ..lineTo(0.03, -0.24)
+                    ..lineTo(0.03, 0.02)
+                    ..quadraticBezierTo(0.22, 0.04, 0.22, 0.2)
+                    ..lineTo(-0.16, 0.2)
+                    ..close();
+                canvas.drawPath(boot, _fill(white));
+            case BonusKind.disease:
+                for (var i = 0; i < 8; i++) {
+                    final spike = Offset.fromDirection(i * pi / 4, 0.24);
+                    canvas
+                        ..drawLine(Offset.zero, spike, _stroke(const Color(0xFF9CCC65), 0.04))
+                        ..drawCircle(spike, 0.035, _fill(const Color(0xFF9CCC65)));
+                }
+                canvas
+                    ..drawCircle(Offset.zero, 0.16, _fill(const Color(0xFF9CCC65)))
+                    ..drawCircle(const Offset(-0.05, -0.04), 0.035, _fill(color))
+                    ..drawCircle(const Offset(0.06, 0.05), 0.03, _fill(color));
+            case BonusKind.extraLife:
+                final heart = Path()
+                    ..moveTo(0, 0.24)
+                    ..cubicTo(-0.36, -0.02, -0.2, -0.3, 0, -0.1)
+                    ..cubicTo(0.2, -0.3, 0.36, -0.02, 0, 0.24)
+                    ..close();
+                canvas.drawPath(heart, _fill(white));
         }
     }
 

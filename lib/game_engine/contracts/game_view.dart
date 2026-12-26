@@ -54,7 +54,7 @@ abstract interface class FlameView {
     double get remainingTime;
 }
 
-enum BonusKind { extraBomb, flameUp, speedUp }
+enum BonusKind { extraBomb, flameUp, speedUp, goldenFlame, vest, kick, disease, extraLife }
 
 abstract interface class BonusView {
     int get id;
