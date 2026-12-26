@@ -144,6 +144,22 @@ void main() {
         });
     });
 
+    group('render view', () {
+        test('moves the players between two engine steps', () {
+            withHost((h) {
+                h.session.sendCommand(const MoveCommand(Direction.down));
+                h.session.advance(dt * 1.5);
+                final rendered = h.session.renderView.players.first.position.dy;
+                expect(rendered, greaterThan(1.5));
+                expect(rendered, lessThan(h.session.view.players.first.position.dy));
+
+                h.session.advance(dt * 0.25);
+                expect(h.session.view.tick, 1);
+                expect(h.session.renderView.players.first.position.dy, greaterThan(rendered));
+            });
+        });
+    });
+
     group('snapshots', () {
         test('sends one snapshot every 3 steps', () {
             withHost((h) {

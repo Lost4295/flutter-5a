@@ -1,8 +1,14 @@
+import 'dart:async';
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/player_colors.dart';
+import '../../game_engine/rendering/board_renderer.dart';
+import '../../game_engine/rendering/sprite_atlas.dart';
 import '../../l10n/l10n.dart';
 import '../../network/connection/connection_status.dart';
 import '../../network/game/game_session.dart';
@@ -12,11 +18,11 @@ import '../../network/state/game_session_provider.dart';
 import '../../network/state/lobby_controller.dart';
 import '../../network/state/lobby_state.dart';
 import '../../network/state/network_providers.dart';
+import 'board_painter.dart';
 import 'game_wait.dart';
 import 'hud/hud_state.dart';
 import 'hud/hud_widgets.dart';
 import 'keyboard_controls.dart';
-import 'simple_game_painter.dart';
 
 final class NetworkGameScreen extends ConsumerStatefulWidget {
     const NetworkGameScreen({super.key, required this.session});
@@ -36,6 +42,7 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
     final _hud = ValueNotifier<HudState>(HudState.empty);
     final _fps = ValueNotifier<int>(0);
     final _frameRate = FrameRateCounter();
+    final _renderer = BoardRenderer();
     final _focusNode = FocusNode();
     Duration _lastElapsed = Duration.zero;
 
@@ -48,15 +55,30 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
         _ready.value = _session.isReady;
         _stalled.value = _session.isWaiting;
         _ticker = createTicker(_onTick)..start();
+        unawaited(_loadSprites());
+    }
+
+    Future<void> _loadSprites() async {
+        final atlas = await SpriteAtlas.load(playerColors);
+        if (mounted) {
+            _renderer.atlas = atlas;
+        } else {
+            atlas.dispose();
+        }
     }
 
     void _onTick(Duration elapsed) {
-        final delta = elapsed - _lastElapsed;
+        final delta = (elapsed - _lastElapsed).inMicroseconds / Duration.microsecondsPerSecond;
         _lastElapsed = elapsed;
-        _session.advance(delta.inMicroseconds / Duration.microsecondsPerSecond);
+        _session.advance(delta);
         _ready.value = _session.isReady;
         _stalled.value = _session.isWaiting;
         if (_session.isReady) {
+            _renderer.update(
+                renderViewOf(_session),
+                localPlayerId: _session.localPlayerId,
+                dt: min(delta, maxFrameTime),
+            );
             _hud.value = HudState.from(
                 _session.view,
                 localPlayerId: _session.localPlayerId,
@@ -79,6 +101,7 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
         _hud.dispose();
         _fps.dispose();
         _focusNode.dispose();
+        _renderer.dispose();
         super.dispose();
     }
 
@@ -114,7 +137,11 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
                 GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: _focusNode.requestFocus,
-                    child: CustomPaint(painter: SimpleGamePainter(session: _session, repaint: _frame)),
+                    child: RepaintBoundary(
+                        child: CustomPaint(
+                            painter: BoardPainter(session: _session, renderer: _renderer, repaint: _frame),
+                        ),
+                    ),
                 ),
                 _WaitBanner(session: _session, ready: _ready, stalled: _stalled, finished: finished),
             ],
