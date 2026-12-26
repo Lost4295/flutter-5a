@@ -1,8 +1,9 @@
 import 'dart:async';
-import 'dart:math';
 
 import '../../core/constants/game_constants.dart';
 import '../../game_engine/contracts/game_simulation.dart';
+import '../../game_engine/fixed_step_clock.dart';
+import '../../game_engine/step_interpolated_view.dart';
 import '../connection/server_connection.dart';
 import '../protocol/protocol.dart';
 import 'game_session.dart';
@@ -33,7 +34,8 @@ final class HostSession implements GameSession {
     final List<GameEvent> _pendingEvents = [];
     final Set<int> _stoppedPlayers = {};
     late final StreamSubscription<ServerMessage> _subscription;
-    double _accumulator = 0;
+    late final FixedStepClock _clock = FixedStepClock(stepDuration: stepDuration, maxFrameTime: maxFrameTime);
+    late final StepInterpolatedView _renderView = StepInterpolatedView(simulation.view);
     int _stepsSinceSnapshot = 0;
     bool _finished = false;
     bool _disposed = false;
@@ -43,6 +45,9 @@ final class HostSession implements GameSession {
 
     @override
     GameView get view => simulation.view;
+
+    /// Même partie que [view], avec des positions lissées entre deux pas.
+    GameView get renderView => _renderView;
 
     @override
     bool get isHost => true;
@@ -68,12 +73,13 @@ final class HostSession implements GameSession {
         if (_finished || _disposed || !connection.isConnected) {
             return;
         }
-        _accumulator += min(elapsedSeconds, maxFrameTime);
+        _clock.add(elapsedSeconds);
 
-        while (_accumulator >= stepDuration && !_finished) {
-            _accumulator -= stepDuration;
+        while (!_finished && _clock.consumeStep()) {
+            _renderView.capture();
             _step();
         }
+        _renderView.update(_finished ? 1 : _clock.alpha);
     }
 
     @override

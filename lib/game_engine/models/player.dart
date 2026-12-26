@@ -25,7 +25,10 @@ class Player {
 
   double invincibilityTimer = 0.0;
 
-  bool get isInvincible => invincibilityTimer > 0;
+  // Temps pendant lequel le joueur clignote après avoir perdu une vie.
+  double recoveryTimer = 0.0;
+
+  bool get isInvincible => invincibilityTimer > 0 || recoveryTimer > 0;
 
   bool hasKick = false;
 

@@ -211,6 +211,8 @@ void _damagePlayersAt(
         player.isAlive = false;
         player.velocity = Offset.zero;
         player.health = 0;
+      } else {
+        player.recoveryTimer = GameConstants.recoveryDuration;
       }
     }
   }

@@ -60,7 +60,7 @@
     "nameSaved": "Pseudo enregistré",
     "serverSaved": "Serveur enregistré",
     "serverInvalid": "Adresse invalide : utilisez hôte:port, ws://, wss://, http:// ou https://",
-    "nameAppliesNextConnection": "Le nouveau pseudo sera utilisé à la prochaine connexion.",
+    "playerNameHelp": "C'est le nom que voient les autres joueurs.",
     "playerNumber": "Joueur {number}",
     "@playerNumber": {
         "placeholders": {

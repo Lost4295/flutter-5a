@@ -46,7 +46,7 @@ Les 33 nouveaux tests couvrent :
 | Sujet | Ce qui est vérifié |
 |---|---|
 | Paramètres | Le pseudo et l'adresse sont chargés, modifiés et refusés s'ils sont invalides |
-| Connexion | Elle est **recréée** quand l'adresse change (l'ancienne est fermée) et **gardée** quand seul le pseudo change. Après une reconnexion, le `hello` porte le nouveau pseudo |
+| Connexion | Elle est **recréée** quand l'adresse change (l'ancienne est fermée) et **gardée** quand seul le pseudo change. Le nouveau pseudo est annoncé aussitôt par un second `hello` |
 | État de connexion | Il suit la connexion (`Connecting`, puis `Connected`) |
 | Lobby, actions | Créer, rejoindre (code mis en majuscules, code invalide refusé sans rien envoyer), quitter, lancer (graine choisie ou tirée au hasard), tout refuser hors connexion |
 | Lobby, salon | Hôte ou invité, « peut lancer » seulement si on est l'hôte et que tous les invités sont prêts, salon retrouvé après une reconnexion |
@@ -75,7 +75,7 @@ create
 
 - [ ] `room XXXX [lobby] 0:Alice (you, host)`. Note le code.
 
-> `close` puis `connect` font prendre en compte le nouveau pseudo : il est envoyé dans le `hello` de la connexion suivante.
+> Un nouveau pseudo est envoyé tout de suite dans un `hello` sur la connexion ouverte, et le salon est mis à jour.
 
 **T3**
 ```bash

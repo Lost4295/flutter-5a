@@ -87,14 +87,22 @@ final serverConnectionProvider = Provider<ServerConnection?>((ref) {
         return null;
     }
 
+    Hello hello() {
+        final identity = ref.read(networkConfigProvider).requireValue.identity;
+        return Hello(clientId: identity.clientId, name: identity.name);
+    }
+
     final connection = ServerConnection(
         url: serverUrl,
-        hello: () {
-            final identity = ref.read(networkConfigProvider).requireValue.identity;
-            return Hello(clientId: identity.clientId, name: identity.name);
-        },
+        hello: hello,
         transportFactory: ref.watch(transportFactoryProvider),
     );
+    // Un nouveau pseudo est annoncé tout de suite, sans attendre une reconnexion.
+    ref.listen(networkConfigProvider.select((config) => config.value?.identity.name), (previous, name) {
+        if (previous != null && name != null && name != previous) {
+            connection.send(hello());
+        }
+    });
     ref.onDispose(connection.dispose);
     return connection;
 });

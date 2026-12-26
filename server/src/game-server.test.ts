@@ -66,6 +66,30 @@ describe("GameServer", () => {
             assert.equal(server.clientCount, 1);
         });
 
+        it("uses the new name of a client that says hello again", () => {
+            server.handleMessage(connection, helloMessage("client-1", "Old"));
+            server.handleMessage(connection, helloMessage("client-1", "New"));
+            sendTo(server, connection, { t: "create_room" });
+
+            assert.equal(connection.messagesOfType("welcome").length, 1);
+            assert.equal(connection.messagesOfType("room_state").at(-1)?.players[0]?.name, "New");
+        });
+
+        it("tells the whole room when a player changes name", () => {
+            const alice = connectClient(server, "alice", "Alice");
+            const bob = connectClient(server, "bob", "Bob");
+            sendTo(server, alice, { t: "create_room" });
+            const code = alice.messagesOfType("room_state")[0]!.code;
+            sendTo(server, bob, { t: "join_room", code });
+
+            server.handleMessage(bob, helloMessage("bob", "Robert"));
+
+            for (const player of [alice, bob]) {
+                const names = player.messagesOfType("room_state").at(-1)?.players.map((p) => p.name);
+                assert.deepEqual(names, ["Alice", "Robert"]);
+            }
+        });
+
         it("answers ping before hello", () => {
             sendTo(server, connection, { t: "ping", ts: 42 });
 

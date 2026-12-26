@@ -7,7 +7,7 @@ import '../models/tile_type.dart';
 import 'bomb_system.dart';
 
 class PlayerSystem {
-  static const double playerRadius = 16.0;
+  static const double playerRadius = GameConstants.playerRadius;
 
   void update(
     Player player,
@@ -24,6 +24,14 @@ class PlayerSystem {
 
       if (player.invincibilityTimer < 0) {
         player.invincibilityTimer = 0;
+      }
+    }
+
+    if (player.recoveryTimer > 0) {
+      player.recoveryTimer -= dt;
+
+      if (player.recoveryTimer < 0) {
+        player.recoveryTimer = 0;
       }
     }
 

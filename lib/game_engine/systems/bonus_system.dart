@@ -9,7 +9,13 @@ import '../models/tile_type.dart';
 class BonusSystem {
   final List<Bonus> bonuses = [];
 
-  final Random _random = Random();
+  BonusSystem({Random? random}) : _random = random ?? Random();
+
+  final Random _random;
+
+  // Prévient quand un joueur ramasse un bonus.
+  void Function(Player player, Bonus bonus)? onCollected;
+
   int _nextBonusId = 1;
 
   // Probabilité d'apparition d'un bonus après destruction d'un mur.
@@ -71,6 +77,7 @@ class BonusSystem {
       for (final bonus in collected) {
         _applyBonus(player, bonus);
         bonuses.remove(bonus);
+        onCollected?.call(player, bonus);
       }
     }
   }
@@ -125,8 +132,7 @@ class BonusSystem {
   void applyDisease(Player player) {
     const effects = DiseaseEffect.values;
 
-    final random = Random();
-    final selectedEffect = effects[random.nextInt(effects.length)];
+    final selectedEffect = effects[_random.nextInt(effects.length)];
 
     player.diseaseEffect = selectedEffect;
   }

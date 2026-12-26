@@ -53,7 +53,7 @@
     "nameSaved": "Name saved",
     "serverSaved": "Server saved",
     "serverInvalid": "Invalid address: use host:port, ws://, wss://, http:// or https://",
-    "nameAppliesNextConnection": "The new name will be used on the next connection.",
+    "playerNameHelp": "This is the name other players see.",
     "playerNumber": "Player {number}",
     "winnerIs": "{name} wins",
     "hostRole": "Host · Player {number}",

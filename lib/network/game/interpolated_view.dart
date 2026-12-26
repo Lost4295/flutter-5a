@@ -30,6 +30,18 @@ final class InterpolatedPlayer implements PlayerView {
 
     @override
     double speed = 0;
+
+    @override
+    double shieldTime = 0;
+
+    @override
+    bool canKick = false;
+
+    @override
+    bool isSick = false;
+
+    @override
+    bool isRecovering = false;
 }
 
 final class InterpolatedBomb implements BombView {
@@ -84,6 +96,9 @@ final class InterpolatedView implements GameView {
     List<BonusView> get bonuses => _from.bonuses;
 
     @override
+    List<FallingBlockView> get fallingBlocks => _from.fallingBlocks;
+
+    @override
     bool get isOver => _from.isOver;
 
     @override
@@ -102,7 +117,11 @@ final class InterpolatedView implements GameView {
                 ..health = source.health
                 ..bombCapacity = source.bombCapacity
                 ..explosionRange = source.explosionRange
-                ..speed = source.speed;
+                ..speed = source.speed
+                ..shieldTime = source.shieldTime
+                ..canKick = source.canKick
+                ..isSick = source.isSick
+                ..isRecovering = source.isRecovering;
             _players.add(player);
         }
 
