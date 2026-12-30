@@ -4,9 +4,12 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gamepads/gamepads.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/gamepad_menus.dart';
 import '../../app/player_colors.dart';
+import '../../app/preferences/app_preferences.dart';
 import '../../app/preferences/preferences_provider.dart';
 import '../../game_engine/contracts/game_event.dart';
 import '../../game_engine/rendering/board_renderer.dart';
@@ -20,12 +23,14 @@ import '../../network/state/game_session_provider.dart';
 import '../../network/state/lobby_controller.dart';
 import '../../network/state/lobby_state.dart';
 import '../../network/state/network_providers.dart';
+import '../settings/audio_settings.dart';
 import 'audio/game_sound.dart';
 import 'audio/game_sound_effects.dart';
 import 'audio/sound_player.dart';
 import 'board_painter.dart';
 import 'game_haptics.dart';
 import 'game_wait.dart';
+import 'gamepad_controls.dart';
 import 'hud/hud_state.dart';
 import 'hud/hud_widgets.dart';
 import 'keyboard_controls.dart';
@@ -43,6 +48,9 @@ final class NetworkGameScreen extends ConsumerStatefulWidget {
 final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> with SingleTickerProviderStateMixin {
     late final Ticker _ticker;
     late final KeyboardControls _controls;
+    late final GamepadControls _gamepad;
+    late final StreamSubscription<NormalizedGamepadEvent> _gamepadEvents;
+    late final StreamSubscription<GamepadConnectionEvent> _gamepadDisconnections;
     late final StreamSubscription<GameEvent> _events;
     late final GameSoundEffects _sounds;
     late final SoundPlayer _soundPlayer;
@@ -64,8 +72,11 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
     void initState() {
         super.initState();
         _controls = KeyboardControls(_session.sendCommand);
+        _gamepad = GamepadControls(_session.sendCommand);
+        _gamepadEvents = ref.read(gamepadEventsProvider).listen(_onGamepad);
+        _gamepadDisconnections = ref.read(gamepadDisconnectionsProvider).listen((_) => _gamepad.releaseAll());
         _soundPlayer = ref.read(soundPlayerProvider);
-        _lifecycle = AppLifecycleListener(onHide: _soundPlayer.stopMusic, onShow: _startMusic);
+        _lifecycle = AppLifecycleListener(onHide: _onHide, onShow: _startMusic);
         _startMusic();
         _sounds = GameSoundEffects(localPlayerId: _session.localPlayerId, play: _play);
         _events = _session.events.listen(_onEvent);
@@ -75,16 +86,73 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
         unawaited(_loadSprites());
     }
 
+    /// Start propose de quitter et Select de régler le son ; tant qu'une fenêtre
+    /// est affichée, la manette choisit un bouton et ne dirige plus le joueur.
+    void _onGamepad(NormalizedGamepadEvent event) {
+        final playing = identical(ref.read(gameSessionProvider), _session) && (ModalRoute.of(context)?.isCurrent ?? true);
+        if (!playing) {
+            return;
+        }
+        final pressed = event.value > 0.5;
+        switch (event.button) {
+            case GamepadButton.start:
+                if (pressed) {
+                    _gamepad.releaseAll();
+                    unawaited(_confirmQuit());
+                }
+            case GamepadButton.back:
+                if (pressed) {
+                    unawaited(_showVolume());
+                }
+            default:
+                _gamepad.handle(event);
+        }
+    }
+
+    void _onHide() {
+        _soundPlayer.stopMusic();
+        _gamepad.releaseAll();
+    }
+
     void _play(GameSound sound) {
-        if (mounted && ref.read(currentPreferencesProvider).soundEnabled) {
-            _soundPlayer.play(sound);
+        if (!mounted) {
+            return;
+        }
+        final preferences = ref.read(currentPreferencesProvider);
+        if (preferences.soundEnabled) {
+            _soundPlayer.play(sound, volume: preferences.soundVolume / AppPreferences.maxVolume);
         }
     }
 
     void _startMusic() {
-        if (!_gameFinished && ref.read(currentPreferencesProvider).musicEnabled) {
+        final preferences = ref.read(currentPreferencesProvider);
+        _soundPlayer.setMusicVolume(preferences.musicVolume / AppPreferences.maxVolume);
+        if (!_gameFinished && preferences.musicEnabled) {
             _soundPlayer.startMusic();
         }
+    }
+
+    void _onPreferences(AppPreferences? previous, AppPreferences next) {
+        _soundPlayer.setMusicVolume(next.musicVolume / AppPreferences.maxVolume);
+        if (previous?.musicEnabled != next.musicEnabled) {
+            next.musicEnabled ? _startMusic() : _soundPlayer.stopMusic();
+        }
+    }
+
+    /// La partie continue derrière : elle est commune à tous les joueurs.
+    Future<void> _showVolume() {
+        _gamepad.releaseAll();
+        return showDialog<void>(
+            context: context,
+            builder: (context) => AlertDialog(
+                scrollable: true,
+                title: Text(context.l10n.volume),
+                content: const SizedBox(width: 420, child: AudioSettings()),
+                actions: [
+                    TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(context.l10n.close)),
+                ],
+            ),
+        );
     }
 
     void _onEvent(GameEvent event) {
@@ -136,6 +204,8 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
         _lifecycle.dispose();
         _soundPlayer.stopMusic();
         unawaited(_events.cancel());
+        unawaited(_gamepadEvents.cancel());
+        unawaited(_gamepadDisconnections.cancel());
         _frame.dispose();
         _ready.dispose();
         _stalled.dispose();
@@ -165,6 +235,7 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
         );
         if (quit ?? false) {
             _controls.releaseAll();
+            _gamepad.releaseAll();
             ref.read(lobbyProvider.notifier).leaveRoom();
             _close();
         }
@@ -196,7 +267,7 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
             children: [
                 Padding(
                     padding: const EdgeInsets.all(8),
-                    child: GameTopBar(session: _session, hud: _hud, fps: _fps, onQuit: _confirmQuit),
+                    child: GameTopBar(session: _session, hud: _hud, fps: _fps, onVolume: _showVolume, onQuit: _confirmQuit),
                 ),
                 if (!wide) PlayerPanels(key: const Key('hud-panels'), hud: _hud, direction: Axis.horizontal),
                 Expanded(
@@ -227,6 +298,7 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
         final running = ref.watch(gameSessionProvider.select((session) => identical(session, _session)));
         final notice = ref.watch(lobbyProvider.select((state) => state.notice));
         final finished = !running || notice is GameFinished;
+        ref.listen(currentPreferencesProvider, _onPreferences);
         ref.listen(lobbyProvider.select((state) => state.notice), (_, notice) {
             if (notice is GameFinished) {
                 _gameFinished = true;
@@ -242,24 +314,30 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
                     finished ? _close() : _confirmQuit();
                 }
             },
-            child: Focus(
-                focusNode: _focusNode,
-                autofocus: true,
-                onKeyEvent: (_, event) => _controls.handle(event) ? KeyEventResult.handled : KeyEventResult.ignored,
-                child: Scaffold(
-                    backgroundColor: Colors.black,
-                    body: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                            SafeArea(
-                                child: HudScale(
-                                    child: LayoutBuilder(
-                                        builder: (context, constraints) => _layout(constraints, finished),
+            child: GamepadMenuScope(
+                enabled: finished,
+                child: Focus(
+                    focusNode: _focusNode,
+                    autofocus: true,
+                    onKeyEvent: (_, event) => _controls.handle(event) ? KeyEventResult.handled : KeyEventResult.ignored,
+                    child: Scaffold(
+                        backgroundColor: Colors.black,
+                        body: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                                ExcludeFocus(
+                                    excluding: finished,
+                                    child: SafeArea(
+                                        child: HudScale(
+                                            child: LayoutBuilder(
+                                                builder: (context, constraints) => _layout(constraints, finished),
+                                            ),
+                                        ),
                                     ),
                                 ),
-                            ),
-                            if (finished) _EndOverlay(notice: notice, onClose: _close),
-                        ],
+                                if (finished) _EndOverlay(notice: notice, onClose: _close),
+                            ],
+                        ),
                     ),
                 ),
             ),

@@ -310,6 +310,18 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gameMusic => 'Musique de fond';
 
   @override
+  String get volume => 'Volume';
+
+  @override
+  String get volumeDown => 'Baisser le volume';
+
+  @override
+  String get volumeUp => 'Monter le volume';
+
+  @override
+  String get close => 'Fermer';
+
+  @override
   String get showFps => 'Afficher les images par seconde';
 
   @override

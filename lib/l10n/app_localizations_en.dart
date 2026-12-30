@@ -308,6 +308,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gameMusic => 'Background music';
 
   @override
+  String get volume => 'Volume';
+
+  @override
+  String get volumeDown => 'Turn the volume down';
+
+  @override
+  String get volumeUp => 'Turn the volume up';
+
+  @override
+  String get close => 'Close';
+
+  @override
   String get showFps => 'Show the frames per second';
 
   @override

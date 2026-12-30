@@ -1,11 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/gamepad_keyboard.dart';
 import '../../app/preferences/app_preferences.dart';
 import '../../app/preferences/preferences_provider.dart';
 import '../../l10n/l10n.dart';
 import '../../network/settings/player_identity.dart';
 import '../../network/state/network_providers.dart';
+import 'audio_settings.dart';
 
 final class SettingsScreen extends ConsumerStatefulWidget {
     const SettingsScreen({super.key});
@@ -75,15 +77,21 @@ final class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         padding: const EdgeInsets.all(16),
                         children: [
                             _SectionTitle(context.l10n.sectionPlayer),
-                            TextField(
-                                key: const Key('name-field'),
+                            GamepadTextField(
+                                label: context.l10n.playerName,
                                 controller: _nameController,
                                 maxLength: maxPlayerNameLength,
-                                decoration: InputDecoration(
-                                    labelText: context.l10n.playerName,
-                                    helperText: context.l10n.playerNameHelp,
+                                onSubmitted: _saveName,
+                                child: TextField(
+                                    key: const Key('name-field'),
+                                    controller: _nameController,
+                                    maxLength: maxPlayerNameLength,
+                                    decoration: InputDecoration(
+                                        labelText: context.l10n.playerName,
+                                        helperText: context.l10n.playerNameHelp,
+                                    ),
+                                    onSubmitted: (_) => _saveName(),
                                 ),
-                                onSubmitted: (_) => _saveName(),
                             ),
                             Align(
                                 alignment: Alignment.centerRight,
@@ -91,15 +99,20 @@ final class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             ),
                             const SizedBox(height: 16),
                             _SectionTitle(context.l10n.sectionServer),
-                            TextField(
-                                key: const Key('server-field'),
+                            GamepadTextField(
+                                label: context.l10n.serverAddress,
                                 controller: _serverController,
-                                keyboardType: TextInputType.url,
-                                decoration: InputDecoration(
-                                    labelText: context.l10n.serverAddress,
-                                    hintText: context.l10n.serverAddressHint,
+                                onSubmitted: _saveServer,
+                                child: TextField(
+                                    key: const Key('server-field'),
+                                    controller: _serverController,
+                                    keyboardType: TextInputType.url,
+                                    decoration: InputDecoration(
+                                        labelText: context.l10n.serverAddress,
+                                        hintText: context.l10n.serverAddressHint,
+                                    ),
+                                    onSubmitted: (_) => _saveServer(),
                                 ),
-                                onSubmitted: (_) => _saveServer(),
                             ),
                             const SizedBox(height: 8),
                             Wrap(
@@ -225,20 +238,7 @@ final class _InGameSection extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
                 _SectionTitle(l10n.sectionInGame),
-                SwitchListTile(
-                    key: const Key('sound-enabled'),
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(l10n.gameSounds),
-                    value: preferences.soundEnabled,
-                    onChanged: (value) => controller.change((current) => current.copyWith(soundEnabled: value)),
-                ),
-                SwitchListTile(
-                    key: const Key('music-enabled'),
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(l10n.gameMusic),
-                    value: preferences.musicEnabled,
-                    onChanged: (value) => controller.change((current) => current.copyWith(musicEnabled: value)),
-                ),
+                const AudioSettings(),
                 SwitchListTile(
                     key: const Key('show-ping'),
                     contentPadding: EdgeInsets.zero,

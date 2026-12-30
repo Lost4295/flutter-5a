@@ -647,6 +647,30 @@ abstract class AppLocalizations {
   /// **'Musique de fond'**
   String get gameMusic;
 
+  /// No description provided for @volume.
+  ///
+  /// In fr, this message translates to:
+  /// **'Volume'**
+  String get volume;
+
+  /// No description provided for @volumeDown.
+  ///
+  /// In fr, this message translates to:
+  /// **'Baisser le volume'**
+  String get volumeDown;
+
+  /// No description provided for @volumeUp.
+  ///
+  /// In fr, this message translates to:
+  /// **'Monter le volume'**
+  String get volumeUp;
+
+  /// No description provided for @close.
+  ///
+  /// In fr, this message translates to:
+  /// **'Fermer'**
+  String get close;
+
   /// No description provided for @showFps.
   ///
   /// In fr, this message translates to:

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/gamepad_menus.dart';
 import '../../app/player_colors.dart';
 import '../../l10n/l10n.dart';
 import '../../network/protocol/protocol.dart';
@@ -90,7 +91,9 @@ final class _CodeCard extends StatelessWidget {
                         Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                                SelectableText(code, style: textTheme.displaySmall?.copyWith(letterSpacing: 12)),
+                                SkippedByGamepad(
+                                    child: SelectableText(code, style: textTheme.displaySmall?.copyWith(letterSpacing: 12)),
+                                ),
                                 IconButton(
                                     onPressed: () => _copy(context),
                                     tooltip: context.l10n.copyCode,

@@ -27,11 +27,19 @@ final class HudScale extends ConsumerWidget {
 }
 
 final class GameTopBar extends ConsumerWidget {
-    const GameTopBar({super.key, required this.session, required this.hud, required this.fps, required this.onQuit});
+    const GameTopBar({
+        super.key,
+        required this.session,
+        required this.hud,
+        required this.fps,
+        required this.onVolume,
+        required this.onQuit,
+    });
 
     final GameSession session;
     final ValueListenable<HudState> hud;
     final ValueListenable<int> fps;
+    final VoidCallback onVolume;
     final VoidCallback onQuit;
 
     @override
@@ -73,6 +81,8 @@ final class GameTopBar extends ConsumerWidget {
                         ],
                     ),
                 ),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(onPressed: onVolume, tooltip: l10n.volume, icon: const Icon(Icons.volume_up)),
                 const SizedBox(width: 8),
                 FilledButton.tonalIcon(onPressed: onQuit, icon: const Icon(Icons.logout), label: Text(l10n.quit)),
             ],
