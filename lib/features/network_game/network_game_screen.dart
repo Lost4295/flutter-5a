@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gamepads/gamepads.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/gamepad_menus.dart';
 import '../../app/player_colors.dart';
 import '../../app/preferences/preferences_provider.dart';
 import '../../game_engine/contracts/game_event.dart';
@@ -70,7 +71,7 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
         super.initState();
         _controls = KeyboardControls(_session.sendCommand);
         _gamepad = GamepadControls(_session.sendCommand);
-        _gamepadEvents = ref.read(gamepadEventsProvider).listen(_gamepad.handle);
+        _gamepadEvents = ref.read(gamepadEventsProvider).listen(_onGamepad);
         _gamepadDisconnections = ref.read(gamepadDisconnectionsProvider).listen((_) => _gamepad.releaseAll());
         _soundPlayer = ref.read(soundPlayerProvider);
         _lifecycle = AppLifecycleListener(onHide: _onHide, onShow: _startMusic);
@@ -81,6 +82,21 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
         _stalled.value = _session.isWaiting;
         _ticker = createTicker(_onTick)..start();
         unawaited(_loadSprites());
+    }
+
+    /// Start ouvre le menu pour quitter ; tant qu'il est affiché, la manette
+    /// choisit un bouton et ne dirige plus le joueur.
+    void _onGamepad(NormalizedGamepadEvent event) {
+        final playing = identical(ref.read(gameSessionProvider), _session) && (ModalRoute.of(context)?.isCurrent ?? true);
+        if (!playing) {
+            return;
+        }
+        if (event.button != GamepadButton.start) {
+            _gamepad.handle(event);
+        } else if (event.value > 0.5) {
+            _gamepad.releaseAll();
+            unawaited(_confirmQuit());
+        }
     }
 
     void _onHide() {
@@ -258,24 +274,30 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
                     finished ? _close() : _confirmQuit();
                 }
             },
-            child: Focus(
-                focusNode: _focusNode,
-                autofocus: true,
-                onKeyEvent: (_, event) => _controls.handle(event) ? KeyEventResult.handled : KeyEventResult.ignored,
-                child: Scaffold(
-                    backgroundColor: Colors.black,
-                    body: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                            SafeArea(
-                                child: HudScale(
-                                    child: LayoutBuilder(
-                                        builder: (context, constraints) => _layout(constraints, finished),
+            child: GamepadMenuScope(
+                enabled: finished,
+                child: Focus(
+                    focusNode: _focusNode,
+                    autofocus: true,
+                    onKeyEvent: (_, event) => _controls.handle(event) ? KeyEventResult.handled : KeyEventResult.ignored,
+                    child: Scaffold(
+                        backgroundColor: Colors.black,
+                        body: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                                ExcludeFocus(
+                                    excluding: finished,
+                                    child: SafeArea(
+                                        child: HudScale(
+                                            child: LayoutBuilder(
+                                                builder: (context, constraints) => _layout(constraints, finished),
+                                            ),
+                                        ),
                                     ),
                                 ),
-                            ),
-                            if (finished) _EndOverlay(notice: notice, onClose: _close),
-                        ],
+                                if (finished) _EndOverlay(notice: notice, onClose: _close),
+                            ],
+                        ),
                     ),
                 ),
             ),

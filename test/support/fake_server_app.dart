@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:bomberman_multiplayer/app/bomberman_app.dart';
 import 'package:bomberman_multiplayer/app/preferences/app_preferences.dart';
+import 'package:bomberman_multiplayer/features/network_game/gamepad_controls.dart';
 import 'package:bomberman_multiplayer/game_engine/fake/fake_game_simulation.dart';
 import 'package:bomberman_multiplayer/game_engine/game_simulation_provider.dart';
 import 'package:bomberman_multiplayer/network/settings/network_settings.dart';
@@ -7,9 +10,11 @@ import 'package:bomberman_multiplayer/network/settings/settings_store.dart';
 import 'package:bomberman_multiplayer/network/state/network_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gamepads/gamepads.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../network/connection/fake_transport.dart';
+import 'gamepad.dart';
 
 const testClientId = 'abcd1234-0000-4000-8000-000000000000';
 
@@ -18,6 +23,7 @@ final class FakeServerApp {
 
     final WidgetTester tester;
     final transports = FakeTransportFactory();
+    final gamepad = StreamController<NormalizedGamepadEvent>.broadcast();
     final store = InMemorySettingsStore({
         NetworkSettings.clientIdKey: testClientId,
         NetworkSettings.playerNameKey: 'Brice',
@@ -36,6 +42,8 @@ final class FakeServerApp {
                 overrides: [
                     settingsStoreProvider.overrideWithValue(store),
                     transportFactoryProvider.overrideWithValue(transports.call),
+                    gamepadEventsProvider.overrideWithValue(gamepad.stream),
+                    gamepadDisconnectionsProvider.overrideWithValue(const Stream.empty()),
                     gameSimulationFactoryProvider.overrideWithValue(
                         (setup) => FakeGameSimulation(setup, crateDensity: 0),
                     ),
@@ -72,6 +80,14 @@ final class FakeServerApp {
     Future<void> receive(Map<String, Object?> message) async {
         transport.receive(message);
         await tester.pump();
+        await tester.pump();
+    }
+
+    Future<void> press(GamepadButton button) async {
+        gamepad.add(buttonEvent(button, pressed: true));
+        await tester.pump();
+        await tester.pump();
+        gamepad.add(buttonEvent(button, pressed: false));
         await tester.pump();
     }
 
