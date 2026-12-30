@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/player_colors.dart';
+import '../../app/preferences/preferences_provider.dart';
 import '../../game_engine/contracts/game_event.dart';
 import '../../game_engine/rendering/board_renderer.dart';
 import '../../game_engine/rendering/sprite_atlas.dart';
@@ -19,6 +20,9 @@ import '../../network/state/game_session_provider.dart';
 import '../../network/state/lobby_controller.dart';
 import '../../network/state/lobby_state.dart';
 import '../../network/state/network_providers.dart';
+import 'audio/game_sound.dart';
+import 'audio/game_sound_effects.dart';
+import 'audio/sound_player.dart';
 import 'board_painter.dart';
 import 'game_haptics.dart';
 import 'game_wait.dart';
@@ -40,6 +44,10 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
     late final Ticker _ticker;
     late final KeyboardControls _controls;
     late final StreamSubscription<GameEvent> _events;
+    late final GameSoundEffects _sounds;
+    late final SoundPlayer _soundPlayer;
+    late final AppLifecycleListener _lifecycle;
+    bool _gameFinished = false;
     final _frame = ValueNotifier<int>(0);
     final _ready = ValueNotifier<bool>(false);
     final _stalled = ValueNotifier<bool>(false);
@@ -56,6 +64,10 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
     void initState() {
         super.initState();
         _controls = KeyboardControls(_session.sendCommand);
+        _soundPlayer = ref.read(soundPlayerProvider);
+        _lifecycle = AppLifecycleListener(onHide: _soundPlayer.stopMusic, onShow: _startMusic);
+        _startMusic();
+        _sounds = GameSoundEffects(localPlayerId: _session.localPlayerId, play: _play);
         _events = _session.events.listen(_onEvent);
         _ready.value = _session.isReady;
         _stalled.value = _session.isWaiting;
@@ -63,7 +75,20 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
         unawaited(_loadSprites());
     }
 
+    void _play(GameSound sound) {
+        if (mounted && ref.read(currentPreferencesProvider).soundEnabled) {
+            _soundPlayer.play(sound);
+        }
+    }
+
+    void _startMusic() {
+        if (!_gameFinished && ref.read(currentPreferencesProvider).musicEnabled) {
+            _soundPlayer.startMusic();
+        }
+    }
+
     void _onEvent(GameEvent event) {
+        _sounds.onEvent(event);
         playHaptics(event, localPlayerId: _session.localPlayerId);
         if (event case BonusCollected(:final playerId, :final kind)) {
             _renderer.showPickup(playerId, kind);
@@ -91,6 +116,7 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
                 localPlayerId: _session.localPlayerId,
                 dt: min(delta, maxFrameTime),
             );
+            _sounds.onFrame(_session.view);
             _hud.value = HudState.from(
                 _session.view,
                 localPlayerId: _session.localPlayerId,
@@ -107,6 +133,8 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
     @override
     void dispose() {
         _ticker.dispose();
+        _lifecycle.dispose();
+        _soundPlayer.stopMusic();
         unawaited(_events.cancel());
         _frame.dispose();
         _ready.dispose();
@@ -199,6 +227,13 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
         final running = ref.watch(gameSessionProvider.select((session) => identical(session, _session)));
         final notice = ref.watch(lobbyProvider.select((state) => state.notice));
         final finished = !running || notice is GameFinished;
+        ref.listen(lobbyProvider.select((state) => state.notice), (_, notice) {
+            if (notice is GameFinished) {
+                _gameFinished = true;
+                _soundPlayer.stopMusic();
+                _play(notice.youWon ? GameSound.win : GameSound.lose);
+            }
+        });
 
         return PopScope(
             canPop: false,

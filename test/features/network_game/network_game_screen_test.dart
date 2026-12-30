@@ -1,3 +1,6 @@
+import 'package:bomberman_multiplayer/app/preferences/app_preferences.dart';
+import 'package:bomberman_multiplayer/features/network_game/audio/game_sound.dart';
+import 'package:bomberman_multiplayer/features/network_game/audio/sound_player.dart';
 import 'package:bomberman_multiplayer/features/network_game/network_game_screen.dart';
 import 'package:bomberman_multiplayer/game_engine/contracts/game_simulation.dart';
 import 'package:bomberman_multiplayer/game_engine/fake/fake_game_simulation.dart';
@@ -40,12 +43,32 @@ Future<HostSession> connectedHostSession(WidgetTester tester) async {
     );
 }
 
-Future<void> showGame(WidgetTester tester, HostSession session, {bool running = true}) async {
+final class RecordingSoundPlayer implements SoundPlayer {
+    final played = <String>[];
+
+    @override
+    void play(GameSound sound) => played.add(sound.name);
+
+    @override
+    void startMusic() => played.add('music on');
+
+    @override
+    void stopMusic() => played.add('music off');
+}
+
+Future<void> showGame(
+    WidgetTester tester,
+    HostSession session, {
+    bool running = true,
+    SoundPlayer sounds = const SilentSoundPlayer(),
+    Map<String, String> preferences = const {},
+}) async {
     final transports = FakeTransportFactory();
     await tester.pumpWidget(
         ProviderScope(
             overrides: [
-                settingsStoreProvider.overrideWithValue(InMemorySettingsStore()),
+                settingsStoreProvider.overrideWithValue(InMemorySettingsStore({...preferences})),
+                soundPlayerProvider.overrideWithValue(sounds),
                 transportFactoryProvider.overrideWithValue(transports.call),
                 gameSessionProvider.overrideWithValue(running ? session : null),
             ],
@@ -120,6 +143,37 @@ void main() {
             await tester.pumpWidget(const SizedBox());
         });
     }
+
+    testWidgets('plays the music during the game and the sound of a bomb', (tester) async {
+        final sounds = RecordingSoundPlayer();
+        final session = await connectedHostSession(tester);
+        await showGame(tester, session, sounds: sounds);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await playFrames(tester, 3);
+        await tester.pumpWidget(const SizedBox());
+
+        expect(sounds.played, ['music on', 'bombPlaced', 'music off']);
+    });
+
+    testWidgets('stays silent when the sounds are turned off', (tester) async {
+        final sounds = RecordingSoundPlayer();
+        final session = await connectedHostSession(tester);
+        await showGame(
+            tester,
+            session,
+            sounds: sounds,
+            preferences: {AppPreferences.soundEnabledKey: 'false', AppPreferences.musicEnabledKey: 'false'},
+        );
+        await playFrames(tester, 3);
+        sounds.played.clear();
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await playFrames(tester, 3);
+
+        expect(sounds.played, isEmpty);
+        await tester.pumpWidget(const SizedBox());
+    });
 
     testWidgets('offers to go back home when the game stops outside of a room', (tester) async {
         final session = await connectedHostSession(tester);

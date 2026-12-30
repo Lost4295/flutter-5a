@@ -90,6 +90,8 @@
     "languageFrench": "Français",
     "languageEnglish": "English",
     "showPing": "Show the ping",
+    "gameSounds": "Game sounds",
+    "gameMusic": "Background music",
     "showFps": "Show the frames per second",
     "hudSize": "HUD size",
     "hudSmall": "Small",

@@ -173,8 +173,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Invalid address: use host:port, ws://, wss://, http:// or https://';
 
   @override
-  String get playerNameHelp =>
-      'This is the name other players see.';
+  String get playerNameHelp => 'This is the name other players see.';
 
   @override
   String playerNumber(int number) {
@@ -301,6 +300,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get showPing => 'Show the ping';
+
+  @override
+  String get gameSounds => 'Game sounds';
+
+  @override
+  String get gameMusic => 'Background music';
 
   @override
   String get showFps => 'Show the frames per second';
