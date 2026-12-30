@@ -55,7 +55,6 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
     late final GameSoundEffects _sounds;
     late final SoundPlayer _soundPlayer;
     late final AppLifecycleListener _lifecycle;
-    bool _gameFinished = false;
     final _frame = ValueNotifier<int>(0);
     final _ready = ValueNotifier<bool>(false);
     final _stalled = ValueNotifier<bool>(false);
@@ -76,8 +75,7 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
         _gamepadEvents = ref.read(gamepadEventsProvider).listen(_onGamepad);
         _gamepadDisconnections = ref.read(gamepadDisconnectionsProvider).listen((_) => _gamepad.releaseAll());
         _soundPlayer = ref.read(soundPlayerProvider);
-        _lifecycle = AppLifecycleListener(onHide: _onHide, onShow: _startMusic);
-        _startMusic();
+        _lifecycle = AppLifecycleListener(onHide: _gamepad.releaseAll);
         _sounds = GameSoundEffects(localPlayerId: _session.localPlayerId, play: _play);
         _events = _session.events.listen(_onEvent);
         _ready.value = _session.isReady;
@@ -109,11 +107,6 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
         }
     }
 
-    void _onHide() {
-        _soundPlayer.stopMusic();
-        _gamepad.releaseAll();
-    }
-
     void _play(GameSound sound) {
         if (!mounted) {
             return;
@@ -121,21 +114,6 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
         final preferences = ref.read(currentPreferencesProvider);
         if (preferences.soundEnabled) {
             _soundPlayer.play(sound, volume: preferences.soundVolume / AppPreferences.maxVolume);
-        }
-    }
-
-    void _startMusic() {
-        final preferences = ref.read(currentPreferencesProvider);
-        _soundPlayer.setMusicVolume(preferences.musicVolume / AppPreferences.maxVolume);
-        if (!_gameFinished && preferences.musicEnabled) {
-            _soundPlayer.startMusic();
-        }
-    }
-
-    void _onPreferences(AppPreferences? previous, AppPreferences next) {
-        _soundPlayer.setMusicVolume(next.musicVolume / AppPreferences.maxVolume);
-        if (previous?.musicEnabled != next.musicEnabled) {
-            next.musicEnabled ? _startMusic() : _soundPlayer.stopMusic();
         }
     }
 
@@ -202,7 +180,6 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
     void dispose() {
         _ticker.dispose();
         _lifecycle.dispose();
-        _soundPlayer.stopMusic();
         unawaited(_events.cancel());
         unawaited(_gamepadEvents.cancel());
         unawaited(_gamepadDisconnections.cancel());
@@ -298,11 +275,8 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
         final running = ref.watch(gameSessionProvider.select((session) => identical(session, _session)));
         final notice = ref.watch(lobbyProvider.select((state) => state.notice));
         final finished = !running || notice is GameFinished;
-        ref.listen(currentPreferencesProvider, _onPreferences);
         ref.listen(lobbyProvider.select((state) => state.notice), (_, notice) {
             if (notice is GameFinished) {
-                _gameFinished = true;
-                _soundPlayer.stopMusic();
                 _play(notice.youWon ? GameSound.win : GameSound.lose);
             }
         });
