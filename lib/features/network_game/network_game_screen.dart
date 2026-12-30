@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/gamepad_menus.dart';
 import '../../app/player_colors.dart';
+import '../../app/preferences/app_preferences.dart';
 import '../../app/preferences/preferences_provider.dart';
 import '../../game_engine/contracts/game_event.dart';
 import '../../game_engine/rendering/board_renderer.dart';
@@ -22,6 +23,7 @@ import '../../network/state/game_session_provider.dart';
 import '../../network/state/lobby_controller.dart';
 import '../../network/state/lobby_state.dart';
 import '../../network/state/network_providers.dart';
+import '../settings/audio_settings.dart';
 import 'audio/game_sound.dart';
 import 'audio/game_sound_effects.dart';
 import 'audio/sound_player.dart';
@@ -84,18 +86,26 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
         unawaited(_loadSprites());
     }
 
-    /// Start ouvre le menu pour quitter ; tant qu'il est affiché, la manette
-    /// choisit un bouton et ne dirige plus le joueur.
+    /// Start propose de quitter et Select de régler le son ; tant qu'une fenêtre
+    /// est affichée, la manette choisit un bouton et ne dirige plus le joueur.
     void _onGamepad(NormalizedGamepadEvent event) {
         final playing = identical(ref.read(gameSessionProvider), _session) && (ModalRoute.of(context)?.isCurrent ?? true);
         if (!playing) {
             return;
         }
-        if (event.button != GamepadButton.start) {
-            _gamepad.handle(event);
-        } else if (event.value > 0.5) {
-            _gamepad.releaseAll();
-            unawaited(_confirmQuit());
+        final pressed = event.value > 0.5;
+        switch (event.button) {
+            case GamepadButton.start:
+                if (pressed) {
+                    _gamepad.releaseAll();
+                    unawaited(_confirmQuit());
+                }
+            case GamepadButton.back:
+                if (pressed) {
+                    unawaited(_showVolume());
+                }
+            default:
+                _gamepad.handle(event);
         }
     }
 
@@ -105,15 +115,44 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
     }
 
     void _play(GameSound sound) {
-        if (mounted && ref.read(currentPreferencesProvider).soundEnabled) {
-            _soundPlayer.play(sound);
+        if (!mounted) {
+            return;
+        }
+        final preferences = ref.read(currentPreferencesProvider);
+        if (preferences.soundEnabled) {
+            _soundPlayer.play(sound, volume: preferences.soundVolume / AppPreferences.maxVolume);
         }
     }
 
     void _startMusic() {
-        if (!_gameFinished && ref.read(currentPreferencesProvider).musicEnabled) {
+        final preferences = ref.read(currentPreferencesProvider);
+        _soundPlayer.setMusicVolume(preferences.musicVolume / AppPreferences.maxVolume);
+        if (!_gameFinished && preferences.musicEnabled) {
             _soundPlayer.startMusic();
         }
+    }
+
+    void _onPreferences(AppPreferences? previous, AppPreferences next) {
+        _soundPlayer.setMusicVolume(next.musicVolume / AppPreferences.maxVolume);
+        if (previous?.musicEnabled != next.musicEnabled) {
+            next.musicEnabled ? _startMusic() : _soundPlayer.stopMusic();
+        }
+    }
+
+    /// La partie continue derrière : elle est commune à tous les joueurs.
+    Future<void> _showVolume() {
+        _gamepad.releaseAll();
+        return showDialog<void>(
+            context: context,
+            builder: (context) => AlertDialog(
+                scrollable: true,
+                title: Text(context.l10n.volume),
+                content: const SizedBox(width: 420, child: AudioSettings()),
+                actions: [
+                    TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(context.l10n.close)),
+                ],
+            ),
+        );
     }
 
     void _onEvent(GameEvent event) {
@@ -228,7 +267,7 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
             children: [
                 Padding(
                     padding: const EdgeInsets.all(8),
-                    child: GameTopBar(session: _session, hud: _hud, fps: _fps, onQuit: _confirmQuit),
+                    child: GameTopBar(session: _session, hud: _hud, fps: _fps, onVolume: _showVolume, onQuit: _confirmQuit),
                 ),
                 if (!wide) PlayerPanels(key: const Key('hud-panels'), hud: _hud, direction: Axis.horizontal),
                 Expanded(
@@ -259,6 +298,7 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
         final running = ref.watch(gameSessionProvider.select((session) => identical(session, _session)));
         final notice = ref.watch(lobbyProvider.select((state) => state.notice));
         final finished = !running || notice is GameFinished;
+        ref.listen(currentPreferencesProvider, _onPreferences);
         ref.listen(lobbyProvider.select((state) => state.notice), (_, notice) {
             if (notice is GameFinished) {
                 _gameFinished = true;

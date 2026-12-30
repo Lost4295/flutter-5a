@@ -7,6 +7,7 @@ import '../../app/preferences/preferences_provider.dart';
 import '../../l10n/l10n.dart';
 import '../../network/settings/player_identity.dart';
 import '../../network/state/network_providers.dart';
+import 'audio_settings.dart';
 
 final class SettingsScreen extends ConsumerStatefulWidget {
     const SettingsScreen({super.key});
@@ -237,20 +238,7 @@ final class _InGameSection extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
                 _SectionTitle(l10n.sectionInGame),
-                SwitchListTile(
-                    key: const Key('sound-enabled'),
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(l10n.gameSounds),
-                    value: preferences.soundEnabled,
-                    onChanged: (value) => controller.change((current) => current.copyWith(soundEnabled: value)),
-                ),
-                SwitchListTile(
-                    key: const Key('music-enabled'),
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(l10n.gameMusic),
-                    value: preferences.musicEnabled,
-                    onChanged: (value) => controller.change((current) => current.copyWith(musicEnabled: value)),
-                ),
+                const AudioSettings(),
                 SwitchListTile(
                     key: const Key('show-ping'),
                     contentPadding: EdgeInsets.zero,

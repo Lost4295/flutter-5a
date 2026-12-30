@@ -31,6 +31,8 @@ void main() {
                 hudSize: HudSize.large,
                 soundEnabled: false,
                 musicEnabled: false,
+                soundVolume: 30,
+                musicVolume: 0,
             );
 
             await saved.save(store);
@@ -44,6 +46,8 @@ void main() {
                 AppPreferences.languageKey: 'klingon',
                 AppPreferences.showPingKey: 'maybe',
                 AppPreferences.hudSizeKey: '',
+                AppPreferences.soundVolumeKey: '250',
+                AppPreferences.musicVolumeKey: 'loud',
             });
 
             expect(await AppPreferences.load(store), const AppPreferences());

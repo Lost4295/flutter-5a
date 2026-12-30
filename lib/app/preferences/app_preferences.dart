@@ -34,7 +34,11 @@ final class AppPreferences {
         this.hudSize = HudSize.medium,
         this.soundEnabled = true,
         this.musicEnabled = true,
+        this.soundVolume = maxVolume,
+        this.musicVolume = 50,
     });
+
+    static const int maxVolume = 100;
 
     static const themeModeKey = 'app.themeMode';
     static const languageKey = 'app.language';
@@ -43,6 +47,8 @@ final class AppPreferences {
     static const hudSizeKey = 'app.hudSize';
     static const soundEnabledKey = 'app.soundEnabled';
     static const musicEnabledKey = 'app.musicEnabled';
+    static const soundVolumeKey = 'app.soundVolume';
+    static const musicVolumeKey = 'app.musicVolume';
 
     final ThemeMode themeMode;
     final AppLanguage language;
@@ -52,6 +58,10 @@ final class AppPreferences {
     final bool soundEnabled;
     final bool musicEnabled;
 
+    /// En pourcentage, de 0 à [maxVolume].
+    final int soundVolume;
+    final int musicVolume;
+
     AppPreferences copyWith({
         ThemeMode? themeMode,
         AppLanguage? language,
@@ -60,6 +70,8 @@ final class AppPreferences {
         HudSize? hudSize,
         bool? soundEnabled,
         bool? musicEnabled,
+        int? soundVolume,
+        int? musicVolume,
     }) {
         return AppPreferences(
             themeMode: themeMode ?? this.themeMode,
@@ -69,6 +81,8 @@ final class AppPreferences {
             hudSize: hudSize ?? this.hudSize,
             soundEnabled: soundEnabled ?? this.soundEnabled,
             musicEnabled: musicEnabled ?? this.musicEnabled,
+            soundVolume: soundVolume ?? this.soundVolume,
+            musicVolume: musicVolume ?? this.musicVolume,
         );
     }
 
@@ -82,6 +96,8 @@ final class AppPreferences {
             hudSize: _enumByName(HudSize.values, await store.read(hudSizeKey)) ?? defaults.hudSize,
             soundEnabled: _bool(await store.read(soundEnabledKey)) ?? defaults.soundEnabled,
             musicEnabled: _bool(await store.read(musicEnabledKey)) ?? defaults.musicEnabled,
+            soundVolume: _volume(await store.read(soundVolumeKey)) ?? defaults.soundVolume,
+            musicVolume: _volume(await store.read(musicVolumeKey)) ?? defaults.musicVolume,
         );
     }
 
@@ -93,6 +109,8 @@ final class AppPreferences {
         await store.write(hudSizeKey, hudSize.name);
         await store.write(soundEnabledKey, '$soundEnabled');
         await store.write(musicEnabledKey, '$musicEnabled');
+        await store.write(soundVolumeKey, '$soundVolume');
+        await store.write(musicVolumeKey, '$musicVolume');
     }
 
     @override
@@ -104,11 +122,23 @@ final class AppPreferences {
             other.showFps == showFps &&
             other.hudSize == hudSize &&
             other.soundEnabled == soundEnabled &&
-            other.musicEnabled == musicEnabled;
+            other.musicEnabled == musicEnabled &&
+            other.soundVolume == soundVolume &&
+            other.musicVolume == musicVolume;
     }
 
     @override
-    int get hashCode => Object.hash(themeMode, language, showPing, showFps, hudSize, soundEnabled, musicEnabled);
+    int get hashCode => Object.hash(
+        themeMode,
+        language,
+        showPing,
+        showFps,
+        hudSize,
+        soundEnabled,
+        musicEnabled,
+        soundVolume,
+        musicVolume,
+    );
 
     static T? _enumByName<T extends Enum>(List<T> values, String? name) {
         for (final value in values) {
@@ -117,6 +147,11 @@ final class AppPreferences {
             }
         }
         return null;
+    }
+
+    static int? _volume(String? value) {
+        final volume = int.tryParse(value ?? '');
+        return volume == null || volume < 0 || volume > maxVolume ? null : volume;
     }
 
     static bool? _bool(String? value) => switch (value) {
