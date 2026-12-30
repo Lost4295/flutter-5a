@@ -1,0 +1,25 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Serveur",
+            "type": "node",
+            "request": "launch",
+            "cwd": "${workspaceFolder}/server",
+            "runtimeArgs": ["--import", "tsx"],
+            "program": "${workspaceFolder}/server/src/index.ts",
+            "console": "internalConsole"
+        },
+        {
+            "name": "Robot Claude",
+            "type": "node",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/bot.mjs",
+            "args": ["${workspaceFolder}/build/bot-code.txt"],
+            "console": "internalConsole"
+        }
+    ],
+    "compounds": [
+        { "name": "Jouer contre Claude", "configurations": ["Serveur", "Robot Claude"], "stopAll": true }
+    ]
+}

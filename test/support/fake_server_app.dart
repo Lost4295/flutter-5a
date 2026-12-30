@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bomberman_multiplayer/app/bomberman_app.dart';
 import 'package:bomberman_multiplayer/app/preferences/app_preferences.dart';
+import 'package:bomberman_multiplayer/features/network_game/audio/sound_player.dart';
 import 'package:bomberman_multiplayer/features/network_game/gamepad_controls.dart';
 import 'package:bomberman_multiplayer/game_engine/fake/fake_game_simulation.dart';
 import 'package:bomberman_multiplayer/game_engine/game_simulation_provider.dart';
@@ -15,6 +16,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../network/connection/fake_transport.dart';
 import 'gamepad.dart';
+import 'recording_sound_player.dart';
 
 const testClientId = 'abcd1234-0000-4000-8000-000000000000';
 
@@ -23,6 +25,7 @@ final class FakeServerApp {
 
     final WidgetTester tester;
     final transports = FakeTransportFactory();
+    final sounds = RecordingSoundPlayer();
     final gamepad = StreamController<NormalizedGamepadEvent>.broadcast();
     final store = InMemorySettingsStore({
         NetworkSettings.clientIdKey: testClientId,
@@ -42,6 +45,7 @@ final class FakeServerApp {
                 overrides: [
                     settingsStoreProvider.overrideWithValue(store),
                     transportFactoryProvider.overrideWithValue(transports.call),
+                    soundPlayerProvider.overrideWithValue(sounds),
                     gamepadEventsProvider.overrideWithValue(gamepad.stream),
                     gamepadDisconnectionsProvider.overrideWithValue(const Stream.empty()),
                     gameSimulationFactoryProvider.overrideWithValue(

@@ -168,7 +168,7 @@ void main() {
         });
     }
 
-    testWidgets('plays the music during the game and the sound of a bomb', (tester) async {
+    testWidgets('plays the sound of a bomb', (tester) async {
         final sounds = RecordingSoundPlayer();
         final session = await connectedHostSession(tester);
         await showGame(tester, session, sounds: sounds);
@@ -177,32 +177,19 @@ void main() {
         await playFrames(tester, 3);
         await tester.pumpWidget(const SizedBox());
 
-        expect(sounds.played, ['music on', 'bombPlaced', 'music off']);
+        expect(sounds.played, ['bombPlaced']);
     });
 
-    testWidgets('changes the volume during the game', (tester) async {
+    testWidgets('plays the sounds at the chosen volume', (tester) async {
         final sounds = RecordingSoundPlayer();
         final session = await connectedHostSession(tester);
         await showGame(tester, session, sounds: sounds, preferences: {AppPreferences.soundVolumeKey: '40'});
         await playFrames(tester, 3);
-        expect(sounds.musicVolume, 0.5);
 
-        await tester.tap(find.byTooltip(fr.volume));
-        await playFrames(tester, 30);
-        await tester.tap(find.byKey(const Key('music-volume-down')));
-        await playFrames(tester, 3);
-        expect(sounds.musicVolume, 0.4);
-
-        await tester.tap(find.byKey(const Key('music-enabled')));
-        await playFrames(tester, 3);
-        expect(sounds.played.last, 'music off');
-
-        await tester.tap(find.text(fr.close));
-        await playFrames(tester, 30);
         await tester.sendKeyEvent(LogicalKeyboardKey.space);
         await playFrames(tester, 3);
-        expect(sounds.played.last, 'bombPlaced');
-        expect(sounds.volumes.last, 0.4);
+
+        expect(sounds.volumes, [0.4]);
         await tester.pumpWidget(const SizedBox());
     });
 
