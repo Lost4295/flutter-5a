@@ -226,6 +226,20 @@ final class _InGameSection extends ConsumerWidget {
             children: [
                 _SectionTitle(l10n.sectionInGame),
                 SwitchListTile(
+                    key: const Key('sound-enabled'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l10n.gameSounds),
+                    value: preferences.soundEnabled,
+                    onChanged: (value) => controller.change((current) => current.copyWith(soundEnabled: value)),
+                ),
+                SwitchListTile(
+                    key: const Key('music-enabled'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l10n.gameMusic),
+                    value: preferences.musicEnabled,
+                    onChanged: (value) => controller.change((current) => current.copyWith(musicEnabled: value)),
+                ),
+                SwitchListTile(
                     key: const Key('show-ping'),
                     contentPadding: EdgeInsets.zero,
                     title: Text(l10n.showPing),

@@ -635,6 +635,18 @@ abstract class AppLocalizations {
   /// **'Afficher le ping'**
   String get showPing;
 
+  /// No description provided for @gameSounds.
+  ///
+  /// In fr, this message translates to:
+  /// **'Sons du jeu'**
+  String get gameSounds;
+
+  /// No description provided for @gameMusic.
+  ///
+  /// In fr, this message translates to:
+  /// **'Musique de fond'**
+  String get gameMusic;
+
   /// No description provided for @showFps.
   ///
   /// In fr, this message translates to:

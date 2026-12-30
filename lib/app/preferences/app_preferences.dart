@@ -32,6 +32,8 @@ final class AppPreferences {
         this.showPing = true,
         this.showFps = false,
         this.hudSize = HudSize.medium,
+        this.soundEnabled = true,
+        this.musicEnabled = true,
     });
 
     static const themeModeKey = 'app.themeMode';
@@ -39,12 +41,16 @@ final class AppPreferences {
     static const showPingKey = 'app.showPing';
     static const showFpsKey = 'app.showFps';
     static const hudSizeKey = 'app.hudSize';
+    static const soundEnabledKey = 'app.soundEnabled';
+    static const musicEnabledKey = 'app.musicEnabled';
 
     final ThemeMode themeMode;
     final AppLanguage language;
     final bool showPing;
     final bool showFps;
     final HudSize hudSize;
+    final bool soundEnabled;
+    final bool musicEnabled;
 
     AppPreferences copyWith({
         ThemeMode? themeMode,
@@ -52,6 +58,8 @@ final class AppPreferences {
         bool? showPing,
         bool? showFps,
         HudSize? hudSize,
+        bool? soundEnabled,
+        bool? musicEnabled,
     }) {
         return AppPreferences(
             themeMode: themeMode ?? this.themeMode,
@@ -59,6 +67,8 @@ final class AppPreferences {
             showPing: showPing ?? this.showPing,
             showFps: showFps ?? this.showFps,
             hudSize: hudSize ?? this.hudSize,
+            soundEnabled: soundEnabled ?? this.soundEnabled,
+            musicEnabled: musicEnabled ?? this.musicEnabled,
         );
     }
 
@@ -70,6 +80,8 @@ final class AppPreferences {
             showPing: _bool(await store.read(showPingKey)) ?? defaults.showPing,
             showFps: _bool(await store.read(showFpsKey)) ?? defaults.showFps,
             hudSize: _enumByName(HudSize.values, await store.read(hudSizeKey)) ?? defaults.hudSize,
+            soundEnabled: _bool(await store.read(soundEnabledKey)) ?? defaults.soundEnabled,
+            musicEnabled: _bool(await store.read(musicEnabledKey)) ?? defaults.musicEnabled,
         );
     }
 
@@ -79,6 +91,8 @@ final class AppPreferences {
         await store.write(showPingKey, '$showPing');
         await store.write(showFpsKey, '$showFps');
         await store.write(hudSizeKey, hudSize.name);
+        await store.write(soundEnabledKey, '$soundEnabled');
+        await store.write(musicEnabledKey, '$musicEnabled');
     }
 
     @override
@@ -88,11 +102,13 @@ final class AppPreferences {
             other.language == language &&
             other.showPing == showPing &&
             other.showFps == showFps &&
-            other.hudSize == hudSize;
+            other.hudSize == hudSize &&
+            other.soundEnabled == soundEnabled &&
+            other.musicEnabled == musicEnabled;
     }
 
     @override
-    int get hashCode => Object.hash(themeMode, language, showPing, showFps, hudSize);
+    int get hashCode => Object.hash(themeMode, language, showPing, showFps, hudSize, soundEnabled, musicEnabled);
 
     static T? _enumByName<T extends Enum>(List<T> values, String? name) {
         for (final value in values) {

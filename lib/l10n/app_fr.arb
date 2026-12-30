@@ -147,6 +147,8 @@
     "languageFrench": "Français",
     "languageEnglish": "English",
     "showPing": "Afficher le ping",
+    "gameSounds": "Sons du jeu",
+    "gameMusic": "Musique de fond",
     "showFps": "Afficher les images par seconde",
     "hudSize": "Taille du HUD",
     "hudSmall": "Petit",

@@ -36,6 +36,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   flutter_riverpod: ^3.5.0
   shared_preferences: ^2.5.6
+  audioplayers: ^6.8.1
   web_socket_channel: ^3.0.3
   material_ui: ^1.11.1 
   flutter_localizations:
@@ -69,11 +70,8 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # To add assets to your application, add an assets section, like this:
-  # assets:
-  #   - assets/images/
-  #   - assets/sprites/
-  #   - assets/audio/
+  assets:
+    - assets/audio/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

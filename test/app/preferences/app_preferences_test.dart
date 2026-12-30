@@ -17,6 +17,8 @@ void main() {
             expect(preferences.showPing, isTrue);
             expect(preferences.showFps, isFalse);
             expect(preferences.hudSize, HudSize.medium);
+            expect(preferences.soundEnabled, isTrue);
+            expect(preferences.musicEnabled, isTrue);
         });
 
         test('comes back as it was saved', () async {
@@ -27,6 +29,8 @@ void main() {
                 showPing: false,
                 showFps: true,
                 hudSize: HudSize.large,
+                soundEnabled: false,
+                musicEnabled: false,
             );
 
             await saved.save(store);
