@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/gamepad_keyboard.dart';
 import '../../app/gamepad_menus.dart';
 import '../../l10n/l10n.dart';
 import '../../network/connection/connection_status.dart';
@@ -12,7 +13,8 @@ import '../../network/state/lobby_state.dart';
 import '../../network/state/network_providers.dart';
 import '../settings/settings_screen.dart';
 import 'connection_banner.dart';
-import 'room_code_picker.dart';
+
+const int _roomCodeLength = 4;
 
 final _upperCase = TextInputFormatter.withFunction(
     (_, value) => value.copyWith(text: value.text.toUpperCase()),
@@ -35,9 +37,16 @@ final class _HomeScreenState extends ConsumerState<HomeScreen> {
         super.dispose();
     }
 
-    /// À la manette, le champ de texte est remplacé par un choix lettre par lettre.
+    /// À la manette, le champ de texte est remplacé par un clavier à l'écran.
     Future<void> _pickCode() async {
-        final code = await showRoomCodePicker(context, initialCode: _codeController.text);
+        final code = await showGamepadKeyboard(
+            context,
+            GamepadKeyboard.code(
+                title: context.l10n.roomCode,
+                length: _roomCodeLength,
+                initialText: _codeController.text,
+            ),
+        );
         if (code != null && mounted) {
             setState(() => _codeController.text = code);
             ref.read(lobbyProvider.notifier).joinRoom(code);
@@ -107,7 +116,7 @@ final class _HomeScreenState extends ConsumerState<HomeScreen> {
                                         ),
                                         textAlign: TextAlign.center,
                                         style: textTheme.headlineSmall?.copyWith(letterSpacing: 8),
-                                        maxLength: 4,
+                                        maxLength: _roomCodeLength,
                                         textCapitalization: TextCapitalization.characters,
                                         inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[a-zA-Z]')), _upperCase],
                                         validator: (value) => normalizeRoomCode(value ?? '') == null ? context.l10n.roomCodeInvalid : null,

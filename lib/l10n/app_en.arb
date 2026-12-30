@@ -6,7 +6,6 @@
     "roomCode": "Game code",
     "roomCodeHint": "4 letters",
     "roomCodeInvalid": "The code has 4 letters",
-    "roomCodePickerHelp": "Up / down: change the letter\nLeft / right: change the box\nA: confirm – B: cancel",
     "settings": "Settings",
     "retry": "Try again",
     "playingAs": "You are playing as",

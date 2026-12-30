@@ -6,7 +6,6 @@
     "roomCode": "Code de la partie",
     "roomCodeHint": "4 lettres",
     "roomCodeInvalid": "Le code fait 4 lettres",
-    "roomCodePickerHelp": "Haut / bas : changer la lettre\nGauche / droite : changer de case\nA : valider – B : annuler",
     "settings": "Paramètres",
     "retry": "Réessayer",
     "playingAs": "Vous jouez en tant que",

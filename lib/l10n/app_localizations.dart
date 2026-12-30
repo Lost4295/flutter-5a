@@ -131,12 +131,6 @@ abstract class AppLocalizations {
   /// **'Le code fait 4 lettres'**
   String get roomCodeInvalid;
 
-  /// No description provided for @roomCodePickerHelp.
-  ///
-  /// In fr, this message translates to:
-  /// **'Haut / bas : changer la lettre\nGauche / droite : changer de case\nA : valider – B : annuler'**
-  String get roomCodePickerHelp;
-
   /// No description provided for @settings.
   ///
   /// In fr, this message translates to:

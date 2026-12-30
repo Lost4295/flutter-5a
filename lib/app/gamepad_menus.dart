@@ -173,7 +173,7 @@ final class GamepadMenuScope extends InheritedWidget {
     bool updateShouldNotify(GamepadMenuScope oldWidget) => enabled != oldWidget.enabled;
 }
 
-/// Champ de texte ignoré par la manette, qui ne permet pas d'y écrire.
+/// Texte que l'on peut copier à la souris, mais sans intérêt à la manette.
 final class SkippedByGamepad extends ConsumerWidget {
     const SkippedByGamepad({super.key, required this.child});
 

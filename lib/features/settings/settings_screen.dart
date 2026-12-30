@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/gamepad_menus.dart';
+import '../../app/gamepad_keyboard.dart';
 import '../../app/preferences/app_preferences.dart';
 import '../../app/preferences/preferences_provider.dart';
 import '../../l10n/l10n.dart';
@@ -76,7 +76,11 @@ final class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         padding: const EdgeInsets.all(16),
                         children: [
                             _SectionTitle(context.l10n.sectionPlayer),
-                            SkippedByGamepad(
+                            GamepadTextField(
+                                label: context.l10n.playerName,
+                                controller: _nameController,
+                                maxLength: maxPlayerNameLength,
+                                onSubmitted: _saveName,
                                 child: TextField(
                                     key: const Key('name-field'),
                                     controller: _nameController,
@@ -94,7 +98,10 @@ final class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             ),
                             const SizedBox(height: 16),
                             _SectionTitle(context.l10n.sectionServer),
-                            SkippedByGamepad(
+                            GamepadTextField(
+                                label: context.l10n.serverAddress,
+                                controller: _serverController,
+                                onSubmitted: _saveServer,
                                 child: TextField(
                                     key: const Key('server-field'),
                                     controller: _serverController,

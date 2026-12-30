@@ -28,10 +28,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get roomCodeInvalid => 'Le code fait 4 lettres';
 
   @override
-  String get roomCodePickerHelp =>
-      'Haut / bas : changer la lettre\nGauche / droite : changer de case\nA : valider – B : annuler';
-
-  @override
   String get settings => 'Paramètres';
 
   @override

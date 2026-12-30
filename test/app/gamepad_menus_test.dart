@@ -1,5 +1,5 @@
+import 'package:bomberman_multiplayer/app/gamepad_keyboard.dart';
 import 'package:bomberman_multiplayer/features/home/home_screen.dart';
-import 'package:bomberman_multiplayer/features/home/room_code_picker.dart';
 import 'package:bomberman_multiplayer/features/network_game/network_game_screen.dart';
 import 'package:bomberman_multiplayer/features/room/room_screen.dart';
 import 'package:bomberman_multiplayer/features/settings/settings_screen.dart';
@@ -37,7 +37,7 @@ void main() {
         await app.stop();
     });
 
-    testWidgets('joins a game by picking the letters of the code', (tester) async {
+    testWidgets('joins a game by typing its code with the gamepad', (tester) async {
         final app = FakeServerApp(tester);
         await app.start();
 
@@ -45,24 +45,24 @@ void main() {
         await app.press(GamepadButton.dpadDown);
         await app.press(GamepadButton.a);
         await app.settle();
-        expect(find.byType(RoomCodePicker), findsOneWidget);
+        expect(find.byType(GamepadKeyboard), findsOneWidget);
 
-        await app.press(GamepadButton.dpadUp);
         await app.press(GamepadButton.a);
-        await app.press(GamepadButton.dpadDown);
+        await app.press(GamepadButton.dpadRight);
         await app.press(GamepadButton.a);
-        await app.press(GamepadButton.dpadUp);
-        await app.press(GamepadButton.dpadUp);
+        await app.press(GamepadButton.dpadLeft);
         await app.press(GamepadButton.a);
+        await app.press(GamepadButton.a);
+        // Le code est complet : la touche de validation est déjà sélectionnée.
         await app.press(GamepadButton.a);
         await app.settle();
 
-        expect(find.byType(RoomCodePicker), findsNothing);
-        expect(app.sent.last, {'t': 'join_room', 'code': 'BZCA'});
+        expect(find.byType(GamepadKeyboard), findsNothing);
+        expect(app.sent.last, {'t': 'join_room', 'code': 'AZAA'});
         await app.stop();
     });
 
-    testWidgets('scrolls through the letters while the direction is held', (tester) async {
+    testWidgets('moves across the keyboard while the direction is held', (tester) async {
         final app = FakeServerApp(tester);
         await app.start();
         await app.press(GamepadButton.dpadDown);
@@ -70,16 +70,16 @@ void main() {
         await app.press(GamepadButton.a);
         await app.settle();
 
-        app.gamepad.add(axisEvent(GamepadAxis.leftStickY, 1));
+        app.gamepad.add(axisEvent(GamepadAxis.leftStickX, 1));
         await tester.pump();
         for (var i = 0; i < 20; i++) {
             await tester.pump(const Duration(milliseconds: 100));
         }
-        app.gamepad.add(axisEvent(GamepadAxis.leftStickY, 0));
+        app.gamepad.add(axisEvent(GamepadAxis.leftStickX, 0));
         await tester.pump();
+        await app.press(GamepadButton.a);
 
-        final letter = tester.widget<Text>(find.descendant(of: find.byKey(const Key('letter-0')), matching: find.byType(Text)));
-        expect(letter.data!.compareTo('H'), greaterThan(0));
+        expect(tester.widget<Text>(find.byKey(const Key('typed-text'))).data, 'P_');
         await app.stop();
     });
 
@@ -92,7 +92,7 @@ void main() {
         await app.settle();
         await app.press(GamepadButton.b);
         await app.settle();
-        expect(find.byType(RoomCodePicker), findsNothing);
+        expect(find.byType(GamepadKeyboard), findsNothing);
         expect(app.sent.where((message) => message['t'] == 'join_room'), isEmpty);
 
         await app.press(GamepadButton.dpadUp);
