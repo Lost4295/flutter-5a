@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:bomberman_multiplayer/app/preferences/app_preferences.dart';
 import 'package:bomberman_multiplayer/features/network_game/audio/game_sound.dart';
 import 'package:bomberman_multiplayer/features/network_game/audio/sound_player.dart';
+import 'package:bomberman_multiplayer/features/network_game/gamepad_controls.dart';
 import 'package:bomberman_multiplayer/features/network_game/network_game_screen.dart';
 import 'package:bomberman_multiplayer/game_engine/contracts/game_simulation.dart';
 import 'package:bomberman_multiplayer/game_engine/fake/fake_game_simulation.dart';
@@ -13,9 +16,11 @@ import 'package:bomberman_multiplayer/network/state/network_providers.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gamepads/gamepads.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../network/connection/fake_transport.dart';
+import '../../support/gamepad.dart';
 import '../../support/l10n.dart';
 
 Future<HostSession> connectedHostSession(WidgetTester tester) async {
@@ -62,6 +67,8 @@ Future<void> showGame(
     bool running = true,
     SoundPlayer sounds = const SilentSoundPlayer(),
     Map<String, String> preferences = const {},
+    Stream<NormalizedGamepadEvent> gamepad = const Stream.empty(),
+    Stream<GamepadConnectionEvent> disconnections = const Stream.empty(),
 }) async {
     final transports = FakeTransportFactory();
     await tester.pumpWidget(
@@ -69,6 +76,8 @@ Future<void> showGame(
             overrides: [
                 settingsStoreProvider.overrideWithValue(InMemorySettingsStore({...preferences})),
                 soundPlayerProvider.overrideWithValue(sounds),
+                gamepadEventsProvider.overrideWithValue(gamepad),
+                gamepadDisconnectionsProvider.overrideWithValue(disconnections),
                 transportFactoryProvider.overrideWithValue(transports.call),
                 gameSessionProvider.overrideWithValue(running ? session : null),
             ],
@@ -121,6 +130,34 @@ void main() {
 
         expect(session.view.bombs, hasLength(1));
         await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('can be played with a gamepad, which stops the player when it disconnects', (tester) async {
+        final gamepad = StreamController<NormalizedGamepadEvent>.broadcast();
+        final disconnections = StreamController<GamepadConnectionEvent>.broadcast();
+        addTearDown(gamepad.close);
+        addTearDown(disconnections.close);
+        final session = await connectedHostSession(tester);
+        await showGame(tester, session, gamepad: gamepad.stream, disconnections: disconnections.stream);
+
+        gamepad
+            ..add(buttonEvent(GamepadButton.a, pressed: true))
+            ..add(axisEvent(GamepadAxis.leftStickY, -1));
+        await playFrames(tester, 40);
+        expect(session.view.bombs, hasLength(1));
+        expect(hostPosition(session).dy, greaterThan(1.5));
+
+        disconnections.add(
+            GamepadConnectionEvent(gamepadId: '1', name: 'Pad', type: GamepadConnectionEventType.disconnected),
+        );
+        await playFrames(tester, 40);
+        final stopped = hostPosition(session);
+        await playFrames(tester, 20);
+        expect(hostPosition(session), stopped);
+
+        await tester.pumpWidget(const SizedBox());
+        expect(gamepad.hasListener, isFalse);
+        expect(disconnections.hasListener, isFalse);
     });
 
     for (final (name, size) in [('portrait', const Size(390, 780)), ('landscape', const Size(780, 390))]) {

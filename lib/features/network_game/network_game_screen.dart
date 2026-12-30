@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gamepads/gamepads.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/player_colors.dart';
@@ -26,6 +27,7 @@ import 'audio/sound_player.dart';
 import 'board_painter.dart';
 import 'game_haptics.dart';
 import 'game_wait.dart';
+import 'gamepad_controls.dart';
 import 'hud/hud_state.dart';
 import 'hud/hud_widgets.dart';
 import 'keyboard_controls.dart';
@@ -43,6 +45,9 @@ final class NetworkGameScreen extends ConsumerStatefulWidget {
 final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> with SingleTickerProviderStateMixin {
     late final Ticker _ticker;
     late final KeyboardControls _controls;
+    late final GamepadControls _gamepad;
+    late final StreamSubscription<NormalizedGamepadEvent> _gamepadEvents;
+    late final StreamSubscription<GamepadConnectionEvent> _gamepadDisconnections;
     late final StreamSubscription<GameEvent> _events;
     late final GameSoundEffects _sounds;
     late final SoundPlayer _soundPlayer;
@@ -64,8 +69,11 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
     void initState() {
         super.initState();
         _controls = KeyboardControls(_session.sendCommand);
+        _gamepad = GamepadControls(_session.sendCommand);
+        _gamepadEvents = ref.read(gamepadEventsProvider).listen(_gamepad.handle);
+        _gamepadDisconnections = ref.read(gamepadDisconnectionsProvider).listen((_) => _gamepad.releaseAll());
         _soundPlayer = ref.read(soundPlayerProvider);
-        _lifecycle = AppLifecycleListener(onHide: _soundPlayer.stopMusic, onShow: _startMusic);
+        _lifecycle = AppLifecycleListener(onHide: _onHide, onShow: _startMusic);
         _startMusic();
         _sounds = GameSoundEffects(localPlayerId: _session.localPlayerId, play: _play);
         _events = _session.events.listen(_onEvent);
@@ -73,6 +81,11 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
         _stalled.value = _session.isWaiting;
         _ticker = createTicker(_onTick)..start();
         unawaited(_loadSprites());
+    }
+
+    void _onHide() {
+        _soundPlayer.stopMusic();
+        _gamepad.releaseAll();
     }
 
     void _play(GameSound sound) {
@@ -136,6 +149,8 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
         _lifecycle.dispose();
         _soundPlayer.stopMusic();
         unawaited(_events.cancel());
+        unawaited(_gamepadEvents.cancel());
+        unawaited(_gamepadDisconnections.cancel());
         _frame.dispose();
         _ready.dispose();
         _stalled.dispose();
@@ -165,6 +180,7 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
         );
         if (quit ?? false) {
             _controls.releaseAll();
+            _gamepad.releaseAll();
             ref.read(lobbyProvider.notifier).leaveRoom();
             _close();
         }
