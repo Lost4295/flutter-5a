@@ -2,24 +2,99 @@
     "version": "0.2.0",
     "configurations": [
         {
+            "name": "Robot Claude",
+            "type": "dart",
+            "request": "launch",
+            "program": "lib/main.dart",
+            "flutterMode": "release",
+            "toolArgs": [
+                "--dart-define=SERVER_URL=ws://192.168.1.4:8080"
+            ]
+        },
+        {
             "name": "Serveur",
             "type": "node",
             "request": "launch",
             "cwd": "${workspaceFolder}/server",
-            "runtimeArgs": ["--import", "tsx"],
+            "runtimeArgs": [
+                "--import",
+                "tsx"
+            ],
             "program": "${workspaceFolder}/server/src/index.ts",
             "console": "internalConsole"
         },
         {
-            "name": "Robot Claude",
+            "name": "Robot",
             "type": "node",
             "request": "launch",
             "program": "${workspaceFolder}/build/bot.mjs",
-            "args": ["${workspaceFolder}/build/bot-code.txt"],
+            "args": [
+                "${workspaceFolder}/build/bot-code.txt"
+            ],
+            "console": "internalConsole"
+        },
+        {
+            "name": "Mesure FPS sur la tablette",
+            "type": "dart",
+            "request": "launch",
+            "program": "lib/main.dart",
+            "flutterMode": "profile",
+            "toolArgs": [
+                "--dart-define=SERVER_URL=ws://192.168.1.4:8080"
+            ]
+        },
+        {
+            "name": "Jeu dans Chrome",
+            "type": "dart",
+            "request": "launch",
+            "program": "lib/main.dart",
+            "deviceId": "chrome",
+            "flutterMode": "release",
+            "args": [
+                "--web-port=5050"
+            ]
+        },
+        {
+            "name": "Robot 2",
+            "type": "node",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/bot.mjs",
+            "args": [
+                "${workspaceFolder}/build/bot-code.txt",
+                "ws://localhost:8080",
+                "Bob"
+            ],
+            "console": "internalConsole"
+        },
+        {
+            "name": "Robot 3",
+            "type": "node",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/bot.mjs",
+            "args": [
+                "${workspaceFolder}/build/bot-code.txt",
+                "ws://localhost:8080",
+                "Lea"
+            ],
             "console": "internalConsole"
         }
     ],
     "compounds": [
-        { "name": "Jouer contre Claude", "configurations": ["Serveur", "Robot Claude"], "stopAll": true }
+        {
+            "name": "Serveur et jeu",
+            "configurations": [
+                "Serveur",
+                "Jeu dans Chrome"
+            ],
+            "stopAll": true
+        },
+        {
+            "name": "Trois robots",
+            "configurations": [
+                "Robot",
+                "Robot 2",
+                "Robot 3"
+            ]
+        }
     ]
 }
