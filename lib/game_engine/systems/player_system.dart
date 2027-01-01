@@ -1,7 +1,6 @@
 import 'dart:ui';
 
 import '../../core/constants/game_constants.dart';
-import '../models/bomb.dart';
 import '../models/player.dart';
 import '../models/tile_type.dart';
 import 'bomb_system.dart';
@@ -153,42 +152,6 @@ class PlayerSystem {
       final distance = (position - other.position).distance;
 
       if (distance < playerRadius * 2) {
-        return true;
-      }
-    }
-
-    return false;
-  }
-
-  // Vérifie si le joueur tente d'entrer sur une bombe.
-  bool _isBombBlocked(
-    Offset newPosition,
-    Offset currentPosition,
-    List<Bomb> bombs,
-  ) {
-    final tileSize = GameConstants.tileSize;
-
-    final newColumn = (newPosition.dx / tileSize).floor();
-    final newRow = (newPosition.dy / tileSize).floor();
-
-    final currentColumn = (currentPosition.dx / tileSize).floor();
-    final currentRow = (currentPosition.dy / tileSize).floor();
-
-    for (final bomb in bombs) {
-      if (bomb.hasExploded) continue;
-
-      final bombColumn =
-          (bomb.position.dx / tileSize).floor();
-
-      final bombRow =
-          (bomb.position.dy / tileSize).floor();
-
-      final enteringBombTile =
-          newRow == bombRow &&
-          newColumn == bombColumn &&
-          (currentRow != bombRow || currentColumn != bombColumn);
-
-      if (enteringBombTile) {
         return true;
       }
     }

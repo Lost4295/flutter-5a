@@ -207,8 +207,7 @@ void main() {
         test('the kick pushes a bomb away', () {
             final game = newGame();
             game.state.players.first.hasKick = true;
-            game
-                ..apply(0, const MoveCommand(Direction.right));
+            game.apply(0, const MoveCommand(Direction.right));
             run(game, 0.4);
             game.apply(0, const PlaceBombCommand());
             game.step(dt);
