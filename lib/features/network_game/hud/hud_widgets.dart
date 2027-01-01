@@ -34,6 +34,8 @@ final class GameTopBar extends ConsumerWidget {
         required this.fps,
         required this.onVolume,
         required this.onQuit,
+        required this.paused,
+        required this.onTogglePause,
     });
 
     final GameSession session;
@@ -41,6 +43,8 @@ final class GameTopBar extends ConsumerWidget {
     final ValueListenable<int> fps;
     final VoidCallback onVolume;
     final VoidCallback onQuit;
+    final ValueListenable<bool> paused;
+    final VoidCallback onTogglePause;
 
     @override
     Widget build(BuildContext context, WidgetRef ref) {
@@ -81,6 +85,18 @@ final class GameTopBar extends ConsumerWidget {
                         ],
                     ),
                 ),
+                if (session.isHost) ...[
+                    const SizedBox(width: 8),
+                    ValueListenableBuilder<bool>(
+                        valueListenable: paused,
+                        builder: (context, isPaused, _) => IconButton.filledTonal(
+                            key: const Key('hud-pause'),
+                            onPressed: onTogglePause,
+                            tooltip: isPaused ? l10n.resume : l10n.pause,
+                            icon: Icon(isPaused ? Icons.play_arrow : Icons.pause),
+                        ),
+                    ),
+                ],
                 const SizedBox(width: 8),
                 IconButton.filledTonal(onPressed: onVolume, tooltip: l10n.volume, icon: const Icon(Icons.volume_up)),
                 const SizedBox(width: 8),

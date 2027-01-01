@@ -356,4 +356,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get elapsedTooltip => 'Game time';
+
+  @override
+  String get pause => 'Pause';
+
+  @override
+  String get resume => 'Resume';
+
+  @override
+  String get gamePaused => 'Game paused';
+
+  @override
+  String get hostWillResume => 'The host will resume the game';
 }

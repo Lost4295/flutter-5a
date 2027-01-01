@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gamepads/gamepads.dart';
 import 'package:material_ui/material_ui.dart';
@@ -29,6 +30,7 @@ import 'audio/game_sound_effects.dart';
 import 'audio/sound_player.dart';
 import 'board_painter.dart';
 import 'game_haptics.dart';
+import 'game_phase.dart';
 import 'game_wait.dart';
 import 'gamepad_controls.dart';
 import 'hud/hud_state.dart';
@@ -58,6 +60,7 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
     final _frame = ValueNotifier<int>(0);
     final _ready = ValueNotifier<bool>(false);
     final _stalled = ValueNotifier<bool>(false);
+    final _paused = ValueNotifier<bool>(false);
     final _hud = ValueNotifier<HudState>(HudState.empty);
     final _fps = ValueNotifier<int>(0);
     final _frameRate = FrameRateCounter();
@@ -102,9 +105,29 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
                 if (pressed) {
                     unawaited(_showVolume());
                 }
+            case GamepadButton.y:
+                if (pressed) {
+                    _togglePause();
+                }
             default:
                 _gamepad.handle(event);
         }
+    }
+
+    void _togglePause() {
+        if (!_session.canPause) {
+            return;
+        }
+        _session.setPaused(!_session.isPaused);
+        _paused.value = _session.isPaused;
+    }
+
+    KeyEventResult _onKey(KeyEvent event) {
+        if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.keyP && _session.canPause) {
+            _togglePause();
+            return KeyEventResult.handled;
+        }
+        return _controls.handle(event) ? KeyEventResult.handled : KeyEventResult.ignored;
     }
 
     void _play(GameSound sound) {
@@ -156,6 +179,7 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
         _session.advance(delta);
         _ready.value = _session.isReady;
         _stalled.value = _session.isWaiting;
+        _paused.value = _session.isPaused;
         if (_session.isReady) {
             _renderer.update(
                 renderViewOf(_session),
@@ -185,6 +209,7 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
         _frame.dispose();
         _ready.dispose();
         _stalled.dispose();
+        _paused.dispose();
         _hud.dispose();
         _fps.dispose();
         _focusNode.dispose();
@@ -232,7 +257,14 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
                         ),
                     ),
                 ),
-                _WaitBanner(session: _session, ready: _ready, stalled: _stalled, finished: finished),
+                _PhaseOverlay(
+                    session: _session,
+                    ready: _ready,
+                    stalled: _stalled,
+                    paused: _paused,
+                    finished: finished,
+                    onResume: _togglePause,
+                ),
                 if (touch && wide)
                     Positioned(left: 0, right: 0, bottom: 0, child: TouchControls(onCommand: _session.sendCommand)),
             ],
@@ -243,7 +275,15 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
             children: [
                 Padding(
                     padding: const EdgeInsets.all(8),
-                    child: GameTopBar(session: _session, hud: _hud, fps: _fps, onVolume: _showVolume, onQuit: _confirmQuit),
+                    child: GameTopBar(
+                        session: _session,
+                        hud: _hud,
+                        fps: _fps,
+                        onVolume: _showVolume,
+                        onQuit: _confirmQuit,
+                        paused: _paused,
+                        onTogglePause: _togglePause,
+                    ),
                 ),
                 if (!wide) PlayerPanels(key: const Key('hud-panels'), hud: _hud, direction: Axis.horizontal),
                 Expanded(
@@ -292,7 +332,7 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
                 child: Focus(
                     focusNode: _focusNode,
                     autofocus: true,
-                    onKeyEvent: (_, event) => _controls.handle(event) ? KeyEventResult.handled : KeyEventResult.ignored,
+                    onKeyEvent: (_, event) => _onKey(event),
                     child: Scaffold(
                         backgroundColor: Colors.black,
                         body: Stack(
@@ -318,21 +358,31 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
     }
 }
 
-final class _WaitBanner extends ConsumerWidget {
-    const _WaitBanner({required this.session, required this.ready, required this.stalled, required this.finished});
+final class _PhaseOverlay extends ConsumerWidget {
+    const _PhaseOverlay({
+        required this.session,
+        required this.ready,
+        required this.stalled,
+        required this.paused,
+        required this.finished,
+        required this.onResume,
+    });
 
     final GameSession session;
     final ValueListenable<bool> ready;
     final ValueListenable<bool> stalled;
+    final ValueListenable<bool> paused;
     final bool finished;
+    final VoidCallback onResume;
 
     @override
     Widget build(BuildContext context, WidgetRef ref) {
         final connected = ref.watch(connectionStatusProvider.select((status) => status is Connected));
         final room = ref.watch(lobbyProvider.select((state) => state.room));
+        final notice = ref.watch(lobbyProvider.select((state) => state.notice));
 
         return ListenableBuilder(
-            listenable: Listenable.merge([ready, stalled]),
+            listenable: Listenable.merge([ready, stalled, paused]),
             builder: (context, _) {
                 final wait = gameWaitFor(
                     finished: finished,
@@ -342,39 +392,78 @@ final class _WaitBanner extends ConsumerWidget {
                     stalled: stalled.value,
                     room: room,
                 );
-                final (String title, String? hint) = switch (wait) {
-                    GameWait.none => ('', null),
-                    GameWait.reconnecting => (
-                        context.l10n.reconnecting,
-                        session.isHost ? context.l10n.gamePausedForEveryone : null,
-                    ),
-                    GameWait.hostAway => (context.l10n.hostAway, context.l10n.hostAwayHint),
-                    GameWait.waitingForHost => (context.l10n.waitingForFirstFrame, null),
-                };
-                if (wait == GameWait.none) {
-                    return const SizedBox.shrink();
-                }
-                return ColoredBox(
-                    color: Colors.black38,
-                    child: Center(
-                        child: Card(
-                            key: Key('wait-${wait.name}'),
-                            child: Padding(
-                                padding: const EdgeInsets.all(20),
-                                child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                        const CircularProgressIndicator(),
-                                        const SizedBox(height: 16),
-                                        Text(title, style: Theme.of(context).textTheme.titleMedium),
-                                        if (hint != null) ...[const SizedBox(height: 4), Text(hint)],
-                                    ],
-                                ),
-                            ),
-                        ),
-                    ),
+                final phase = gamePhaseFor(
+                    finished: finished,
+                    notice: notice,
+                    wait: wait,
+                    paused: paused.value,
+                    isHost: session.isHost,
                 );
+                return switch (phase) {
+                    GamePlaying() || GameOver() => const SizedBox.shrink(),
+                    GameWaiting(:final reason) => _waitCard(context, reason),
+                    GamePaused(:final canResume) => _pauseCard(context, canResume),
+                };
             },
+        );
+    }
+
+    Widget _waitCard(BuildContext context, GameWait reason) {
+        final (String title, String? hint) = switch (reason) {
+            GameWait.reconnecting => (context.l10n.reconnecting, session.isHost ? context.l10n.gamePausedForEveryone : null),
+            GameWait.hostAway => (context.l10n.hostAway, context.l10n.hostAwayHint),
+            GameWait.waitingForHost || GameWait.none => (context.l10n.waitingForFirstFrame, null),
+        };
+        return _OverlayCard(
+            key: Key('wait-${reason.name}'),
+            children: [
+                const CircularProgressIndicator(),
+                const SizedBox(height: 16),
+                Text(title, style: Theme.of(context).textTheme.titleMedium),
+                if (hint != null) ...[const SizedBox(height: 4), Text(hint)],
+            ],
+        );
+    }
+
+    Widget _pauseCard(BuildContext context, bool canResume) {
+        return _OverlayCard(
+            key: const Key('paused'),
+            children: [
+                const Icon(Icons.pause_circle, size: 48),
+                const SizedBox(height: 12),
+                Text(context.l10n.gamePaused, style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 12),
+                if (canResume)
+                    FilledButton.icon(
+                        key: const Key('resume'),
+                        onPressed: onResume,
+                        icon: const Icon(Icons.play_arrow),
+                        label: Text(context.l10n.resume),
+                    )
+                else
+                    Text(context.l10n.hostWillResume),
+            ],
+        );
+    }
+}
+
+final class _OverlayCard extends StatelessWidget {
+    const _OverlayCard({super.key, required this.children});
+
+    final List<Widget> children;
+
+    @override
+    Widget build(BuildContext context) {
+        return ColoredBox(
+            color: Colors.black38,
+            child: Center(
+                child: Card(
+                    child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(mainAxisSize: MainAxisSize.min, children: children),
+                    ),
+                ),
+            ),
         );
     }
 }

@@ -742,6 +742,30 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Durée de la partie'**
   String get elapsedTooltip;
+
+  /// No description provided for @pause.
+  ///
+  /// In fr, this message translates to:
+  /// **'Pause'**
+  String get pause;
+
+  /// No description provided for @resume.
+  ///
+  /// In fr, this message translates to:
+  /// **'Reprendre'**
+  String get resume;
+
+  /// No description provided for @gamePaused.
+  ///
+  /// In fr, this message translates to:
+  /// **'Partie en pause'**
+  String get gamePaused;
+
+  /// No description provided for @hostWillResume.
+  ///
+  /// In fr, this message translates to:
+  /// **'L\'hôte va reprendre la partie'**
+  String get hostWillResume;
 }
 
 class _AppLocalizationsDelegate

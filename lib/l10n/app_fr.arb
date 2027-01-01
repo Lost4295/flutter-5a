@@ -171,5 +171,9 @@
     "rangeTooltip": "Portée des explosions",
     "speedTooltip": "Vitesse (cases par seconde)",
     "healthTooltip": "Vies",
-    "elapsedTooltip": "Durée de la partie"
+    "elapsedTooltip": "Durée de la partie",
+    "pause": "Pause",
+    "resume": "Reprendre",
+    "gamePaused": "Partie en pause",
+    "hostWillResume": "L'hôte va reprendre la partie"
 }
