@@ -282,6 +282,7 @@ Exemple : `PORT=9000 npm run dev` (macOS, Linux) ou `$env:PORT=9000; npm run dev
 |---|---|---|---|
 | Se déplacer | Croix à l'écran | Flèches, WASD / ZQSD | Croix ou stick gauche |
 | Poser une bombe | Bouton bombe | Espace | A (croix sur PlayStation) |
+| Mettre en pause ou reprendre (hôte) | Bouton pause | P | Y (triangle sur PlayStation) |
 | Quitter | Bouton *Quitter* | | Start |
 | Régler le son | Bouton de volume | | Select |
 
@@ -311,6 +312,8 @@ La manette permet aussi de naviguer dans les menus et de saisir du texte avec un
 - **Collisions sur grille** : boîte englobante contre les murs, distance entre cercles entre joueurs, explosions case par case. Un moteur physique comme Forge2D n'apporterait rien ici.
 - **Hôte autoritaire** : les règles restent en Dart et le serveur reste simple. En contrepartie, la partie est en pause si l'hôte se déconnecte.
 - **Isolate pour la génération procédurale** : la carte de chaque partie est générée hors du thread principal (`compute`, donc `Isolate.run` sur mobile et ordinateur ; sur le Web, qui n'a pas d'isolates, le calcul reste sur le thread principal). L'hôte attend la carte avant de lancer la simulation et garde les commandes reçues entre-temps. Sur une grille de 13 × 15, la génération prend environ 10 µs alors qu'un aller-retour vers un isolate coûte environ 0,3 ms : le gain est nul aujourd'hui, mais le mécanisme est en place pour des calculs plus lourds (cartes plus grandes, IA, recherche de chemin).
+- **Machine à états** : au niveau de l'application, la pile d'écrans (accueil, salon, partie) est calculée à partir de l'état du salon (`app_flow.dart`). En partie, la classe scellée `GamePhase` (`GamePlaying`, `GamePaused`, `GameWaiting`, `GameOver`) décide de ce qui s'affiche par-dessus le plateau, avec un `switch` exhaustif.
+- **Pause** : seul l'hôte, qui fait tourner la simulation, peut mettre en pause. L'état de pause voyage dans les instantanés (4 par seconde pendant la pause), sans nouveau message serveur. Un invité qui se reconnecte pendant une pause la voit donc aussitôt.
 - **Classes scellées** pour les messages, les commandes, les événements et l'état de la connexion.
 
 ## Tests et qualité
