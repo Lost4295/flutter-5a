@@ -24,9 +24,9 @@ final gameSessionProvider = Provider<GameSession?>((ref) {
     }
 
     final GameSession session = game.isHost
-        ? HostSession(
+        ? HostSession.loading(
               connection: connection,
-              simulation: ref.read(gameSimulationFactoryProvider)(gameSetupFor(game)),
+              simulation: ref.read(gameSimulationLoaderProvider)(gameSetupFor(game)),
               localPlayerId: game.mySlot,
           )
         : GuestSession(connection: connection, localPlayerId: game.mySlot);

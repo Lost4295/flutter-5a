@@ -32,8 +32,8 @@ void main() {
             final (host, guest) = await hostAndGuestInRoom(
                 server.url,
                 overrides: [
-                    gameSimulationFactoryProvider.overrideWithValue(
-                        (setup) => FakeGameSimulation(setup, crateDensity: 0),
+                    gameSimulationLoaderProvider.overrideWithValue(
+                        loadImmediately((setup) => FakeGameSimulation(setup, crateDensity: 0)),
                     ),
                 ],
             );

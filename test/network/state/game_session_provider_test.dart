@@ -13,10 +13,12 @@ Future<NetworkTestHarness> inGame({required int yourSlot, List<GameSetup>? setup
     final harness = NetworkTestHarness(
         overrides: [
             if (setups != null)
-                gameSimulationFactoryProvider.overrideWithValue((setup) {
-                    setups.add(setup);
-                    return FakeGameSimulation(setup, crateDensity: 0);
-                }),
+                gameSimulationLoaderProvider.overrideWithValue(
+                    loadImmediately((setup) {
+                        setups.add(setup);
+                        return FakeGameSimulation(setup, crateDensity: 0);
+                    }),
+                ),
         ],
     );
     harness.container.listen(lobbyProvider, (_, _) {});

@@ -7,6 +7,8 @@
 /// reconstruite à partir des snapshots.
 library;
 
+import 'package:flutter/foundation.dart';
+
 import 'game_event.dart';
 import 'game_view.dart';
 import 'player_command.dart';
@@ -40,3 +42,9 @@ abstract interface class GameSimulation {
 }
 
 typedef GameSimulationFactory = GameSimulation Function(GameSetup setup);
+
+typedef GameSimulationLoader = Future<GameSimulation> Function(GameSetup setup);
+
+GameSimulationLoader loadImmediately(GameSimulationFactory factory) {
+    return (setup) => SynchronousFuture(factory(setup));
+}

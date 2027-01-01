@@ -14,7 +14,7 @@ import 'e2e_client.dart';
 import 'server_process.dart';
 
 final List<Override> emptyMap = [
-    gameSimulationFactoryProvider.overrideWithValue((setup) => FakeGameSimulation(setup, crateDensity: 0)),
+    gameSimulationLoaderProvider.overrideWithValue(loadImmediately((setup) => FakeGameSimulation(setup, crateDensity: 0))),
 ];
 
 GameSession sessionOf(E2eClient client) => client.container.read(gameSessionProvider)!;

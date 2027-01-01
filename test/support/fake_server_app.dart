@@ -5,6 +5,7 @@ import 'package:bomberman_multiplayer/app/preferences/app_preferences.dart';
 import 'package:bomberman_multiplayer/features/network_game/audio/sound_player.dart';
 import 'package:bomberman_multiplayer/features/network_game/gamepad_controls.dart';
 import 'package:bomberman_multiplayer/game_engine/fake/fake_game_simulation.dart';
+import 'package:bomberman_multiplayer/game_engine/contracts/game_simulation.dart';
 import 'package:bomberman_multiplayer/game_engine/game_simulation_provider.dart';
 import 'package:bomberman_multiplayer/network/settings/network_settings.dart';
 import 'package:bomberman_multiplayer/network/settings/settings_store.dart';
@@ -48,8 +49,8 @@ final class FakeServerApp {
                     soundPlayerProvider.overrideWithValue(sounds),
                     gamepadEventsProvider.overrideWithValue(gamepad.stream),
                     gamepadDisconnectionsProvider.overrideWithValue(const Stream.empty()),
-                    gameSimulationFactoryProvider.overrideWithValue(
-                        (setup) => FakeGameSimulation(setup, crateDensity: 0),
+                    gameSimulationLoaderProvider.overrideWithValue(
+                        loadImmediately((setup) => FakeGameSimulation(setup, crateDensity: 0)),
                     ),
                 ],
                 child: const BombermanApp(),

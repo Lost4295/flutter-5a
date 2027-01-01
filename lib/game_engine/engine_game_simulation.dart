@@ -4,6 +4,7 @@ import 'dart:ui' show Offset;
 import '../core/constants/game_constants.dart';
 import 'contracts/game_simulation.dart';
 import 'game_state.dart';
+import 'map_generator.dart';
 import 'models/bomb.dart';
 import 'models/bonus.dart';
 import 'models/player.dart';
@@ -23,7 +24,8 @@ final class EngineGameSimulation implements GameSimulation, GameView {
         GameSetup setup, {
         double crateDensity = defaultCrateDensity,
         double zoneStartTime = GameConstants.zoneStartTime,
-    }) : state = GameState.forMatch(setup, crateDensity: crateDensity),
+        TileMap? map,
+    }) : state = GameState.forMatch(setup, crateDensity: crateDensity, map: map),
          _random = Random(setup.seed) {
         _zone = ZoneSystem(state.map, startTime: zoneStartTime);
         for (final player in state.players) {
@@ -33,6 +35,11 @@ final class EngineGameSimulation implements GameSimulation, GameView {
     }
 
     static const double defaultCrateDensity = 0.6;
+
+    static Future<GameSimulation> load(GameSetup setup) async {
+        final map = await generateMatchMapInBackground((seed: setup.seed, crateDensity: defaultCrateDensity));
+        return EngineGameSimulation(setup, map: map);
+    }
 
     /// Bornes du délai entre deux bombes posées malgré soi, en secondes.
     static const double _minAutoBombDelay = 1;

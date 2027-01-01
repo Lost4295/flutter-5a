@@ -4,6 +4,7 @@ import 'package:bomberman_multiplayer/core/constants/game_constants.dart';
 import 'package:bomberman_multiplayer/game_engine/contracts/game_simulation.dart';
 import 'package:bomberman_multiplayer/game_engine/engine_game_simulation.dart';
 import 'package:bomberman_multiplayer/game_engine/game_simulation_provider.dart';
+import 'package:bomberman_multiplayer/game_engine/map_generator.dart';
 import 'package:bomberman_multiplayer/game_engine/models/bonus.dart';
 import 'package:bomberman_multiplayer/game_engine/models/player.dart';
 import 'package:bomberman_multiplayer/game_engine/models/tile_type.dart';
@@ -45,13 +46,29 @@ void dropBonus(EngineGameSimulation game, BonusType type, {required int row, req
 }
 
 void main() {
-    test('is the engine used by online games', () {
+    test('is the engine used by online games', () async {
         final container = ProviderContainer();
         addTearDown(container.dispose);
 
-        final factory = container.read(gameSimulationFactoryProvider);
+        final load = container.read(gameSimulationLoaderProvider);
 
-        expect(factory(const GameSetup(seed: 1, players: [])), isA<EngineGameSimulation>());
+        expect(await load(const GameSetup(seed: 1, players: [])), isA<EngineGameSimulation>());
+    });
+
+    test('loads the same game as the one built directly, with the map made in the background', () async {
+        const setup = GameSetup(seed: 9, players: [PlayerSlot(playerId: 0, spawnIndex: 0)]);
+
+        final loaded = await EngineGameSimulation.load(setup) as EngineGameSimulation;
+
+        expect(gridOf(loaded), gridOf(EngineGameSimulation(setup)));
+    });
+
+    test('uses the map it is given', () {
+        final map = generateMatchMap((seed: 3, crateDensity: 0));
+
+        final game = EngineGameSimulation(const GameSetup(seed: 99, players: []), map: map);
+
+        expect(game.state.map, same(map));
     });
 
     group('start', () {
