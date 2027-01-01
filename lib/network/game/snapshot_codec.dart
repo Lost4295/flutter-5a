@@ -6,13 +6,14 @@ import '../../game_engine/models/tile_type.dart';
 import 'snapshot_view.dart';
 
 final class DecodedSnapshot {
-    const DecodedSnapshot({required this.view, required this.events});
+    const DecodedSnapshot({required this.view, required this.events, this.paused = false});
 
     final SnapshotView view;
     final List<GameEvent> events;
+    final bool paused;
 }
 
-String encodeSnapshot(GameView view, Iterable<GameEvent> events) {
+String encodeSnapshot(GameView view, Iterable<GameEvent> events, {bool paused = false}) {
     return jsonEncode({
         't': 'snapshot',
         'tick': view.tick,
@@ -51,6 +52,7 @@ String encodeSnapshot(GameView view, Iterable<GameEvent> events) {
         'e': [for (final event in events) _encodeEvent(event)],
         'over': view.isOver,
         'winner': view.winnerId,
+        if (paused) 'pause': true,
     });
 }
 
@@ -101,6 +103,7 @@ DecodedSnapshot? decodeSnapshot(Map<String, Object?> data) {
                 winnerId: winnerId,
             ),
             events: List.unmodifiable(rawEvents.map(_decodeEvent).nonNulls),
+            paused: data['pause'] == true,
         );
     }
     return null;

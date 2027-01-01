@@ -13,6 +13,12 @@ abstract interface class GameSession {
 
     bool get isWaiting;
 
+    bool get isPaused;
+
+    bool get canPause;
+
+    void setPaused(bool paused);
+
     Stream<GameEvent> get events;
 
     void sendCommand(PlayerCommand command);
@@ -25,3 +31,5 @@ abstract interface class GameSession {
 const double maxFrameTime = 0.25;
 
 const double stallThreshold = 1;
+
+const double pausedSnapshotInterval = 0.25;

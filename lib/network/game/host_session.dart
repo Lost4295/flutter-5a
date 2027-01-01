@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import '../../core/constants/game_constants.dart';
 import '../../game_engine/contracts/game_simulation.dart';
@@ -10,6 +11,8 @@ import 'game_session.dart';
 import 'snapshot_codec.dart';
 
 const int defaultStepsPerSnapshot = 3;
+
+const double _timeTolerance = 1e-9;
 
 final class HostSession implements GameSession {
     HostSession({
@@ -51,6 +54,8 @@ final class HostSession implements GameSession {
     StepInterpolatedView? _renderView;
     RoomState? _room;
     int _stepsSinceSnapshot = 0;
+    bool _paused = false;
+    double _sincePausedSnapshot = 0;
     bool _finished = false;
     bool _disposed = false;
 
@@ -75,6 +80,22 @@ final class HostSession implements GameSession {
     bool get isWaiting => !_finished && !connection.isConnected;
 
     @override
+    bool get isPaused => _paused && !_finished;
+
+    @override
+    bool get canPause => !_finished && isReady;
+
+    @override
+    void setPaused(bool paused) {
+        if (paused == _paused || !canPause || _disposed) {
+            return;
+        }
+        _paused = paused;
+        _sincePausedSnapshot = 0;
+        _sendSnapshot();
+    }
+
+    @override
     Stream<GameEvent> get events => _eventController.stream;
 
     @override
@@ -84,10 +105,22 @@ final class HostSession implements GameSession {
         }
     }
 
+    void _advancePaused(double elapsedSeconds) {
+        _sincePausedSnapshot += min(elapsedSeconds, maxFrameTime);
+        if (_sincePausedSnapshot >= pausedSnapshotInterval - _timeTolerance) {
+            _sincePausedSnapshot = max(_sincePausedSnapshot - pausedSnapshotInterval, 0);
+            _sendSnapshot();
+        }
+    }
+
     @override
     void advance(double elapsedSeconds) {
         final renderView = _renderView;
         if (renderView == null || _finished || _disposed || !connection.isConnected) {
+            return;
+        }
+        if (_paused) {
+            _advancePaused(elapsedSeconds);
             return;
         }
         _clock.add(elapsedSeconds);
@@ -126,6 +159,9 @@ final class HostSession implements GameSession {
     }
 
     void _apply(int playerId, PlayerCommand command) {
+        if (_paused && command is PlaceBombCommand) {
+            return;
+        }
         final simulation = _simulation;
         if (simulation == null) {
             _commandsWhileLoading.add((playerId, command));
@@ -150,7 +186,7 @@ final class HostSession implements GameSession {
     }
 
     void _sendSnapshot() {
-        connection.sendRaw(encodeSnapshot(simulation.view, _pendingEvents));
+        connection.sendRaw(encodeSnapshot(simulation.view, _pendingEvents, paused: _paused));
         _pendingEvents.clear();
         _stepsSinceSnapshot = 0;
     }
