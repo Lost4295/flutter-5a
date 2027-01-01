@@ -12,6 +12,9 @@ class ExplosionSystem {
 
   final Set<int> _processedBombIds = {};
   final Map<Explosion, Set<int>> _damagedPlayersByExplosion = {};
+  final List<Bomb> _pendingBombs = [];
+  final List<int> _staleBombIds = [];
+
   void update(
     List<Bomb> bombs,
     List<List<TileType>> map,
@@ -21,15 +24,16 @@ class ExplosionSystem {
   ) {
     // Traite les explosions et les réactions en chaîne.
     while (true) {
-      final pendingBombs = bombs
-          .where(
-            (bomb) => bomb.hasExploded && !_processedBombIds.contains(bomb.id),
-          )
-          .toList();
+      _pendingBombs.clear();
+      for (final bomb in bombs) {
+        if (bomb.hasExploded && !_processedBombIds.contains(bomb.id)) {
+          _pendingBombs.add(bomb);
+        }
+      }
 
-      if (pendingBombs.isEmpty) break;
+      if (_pendingBombs.isEmpty) break;
 
-      for (final bomb in pendingBombs) {
+      for (final bomb in _pendingBombs) {
         _processedBombIds.add(bomb.id);
 
         _createExplosion(bomb, bombs, map, players, bonusSystem);
@@ -55,20 +59,33 @@ class ExplosionSystem {
     }
 
     // Supprime les flammes expirées et leurs données.
-    final expiredExplosions = explosions
-        .where((explosion) => explosion.remainingTime <= 0)
-        .toList();
-
-    for (final explosion in expiredExplosions) {
-      _damagedPlayersByExplosion.remove(explosion);
+    for (final explosion in explosions) {
+      if (explosion.remainingTime <= 0) {
+        _damagedPlayersByExplosion.remove(explosion);
+      }
     }
 
-    explosions.removeWhere((explosion) => explosion.remainingTime <= 0);
+    explosions.removeWhere(_isExpired);
 
     // Nettoie les identifiants des bombes supprimées.
-    final activeIds = bombs.map((bomb) => bomb.id).toSet();
+    _staleBombIds.clear();
+    for (final id in _processedBombIds) {
+      if (!_containsBomb(bombs, id)) {
+        _staleBombIds.add(id);
+      }
+    }
+    for (final id in _staleBombIds) {
+      _processedBombIds.remove(id);
+    }
+  }
 
-    _processedBombIds.removeWhere((id) => !activeIds.contains(id));
+  static bool _isExpired(Explosion explosion) => explosion.remainingTime <= 0;
+
+  static bool _containsBomb(List<Bomb> bombs, int id) {
+    for (final bomb in bombs) {
+      if (bomb.id == id) return true;
+    }
+    return false;
   }
 
   void _createExplosion(

@@ -66,17 +66,19 @@ class BonusSystem {
       final playerColumn = (player.position.dx / GameConstants.tileSize)
           .floor();
 
-      final collected = bonuses.where((bonus) {
+      for (var index = 0; index < bonuses.length;) {
+        final bonus = bonuses[index];
         final bonusRow = (bonus.position.dy / GameConstants.tileSize).floor();
         final bonusColumn = (bonus.position.dx / GameConstants.tileSize)
             .floor();
 
-        return playerRow == bonusRow && playerColumn == bonusColumn;
-      }).toList();
+        if (playerRow != bonusRow || playerColumn != bonusColumn) {
+          index++;
+          continue;
+        }
 
-      for (final bonus in collected) {
         _applyBonus(player, bonus);
-        bonuses.remove(bonus);
+        bonuses.removeAt(index);
         onCollected?.call(player, bonus);
       }
     }

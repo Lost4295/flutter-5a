@@ -12,8 +12,7 @@ class PlayerInputSystem {
       GameConstants.defaultPlayerSpeed * GameConstants.tileSize;
 
   void press(Player player, String direction) {
-    _pressedDirections.putIfAbsent(player.id, () => <String>{});
-    _pressedDirections[player.id]!.add(direction);
+    (_pressedDirections[player.id] ??= <String>{}).add(direction);
     _updateVelocity(player);
   }
 

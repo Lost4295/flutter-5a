@@ -35,25 +35,29 @@ class PlayerSystem {
     }
 
     // Déplacement horizontal.
-    final horizontalPosition = Offset(
-      player.position.dx + player.velocity.dx * dt,
-      player.position.dy,
-    );
+    if (player.velocity.dx != 0) {
+      final horizontalPosition = Offset(
+        player.position.dx + player.velocity.dx * dt,
+        player.position.dy,
+      );
 
-    if (_tryMove(player, horizontalPosition, map, bombSystem) &&
-        !_collidesWithAnotherPlayer(player, horizontalPosition, players)) {
-      player.position = horizontalPosition;
+      if (_tryMove(player, horizontalPosition, map, bombSystem) &&
+          !_collidesWithAnotherPlayer(player, horizontalPosition, players)) {
+        player.position = horizontalPosition;
+      }
     }
 
     // Déplacement vertical.
-    final verticalPosition = Offset(
-      player.position.dx,
-      player.position.dy + player.velocity.dy * dt,
-    );
+    if (player.velocity.dy != 0) {
+      final verticalPosition = Offset(
+        player.position.dx,
+        player.position.dy + player.velocity.dy * dt,
+      );
 
-    if (_tryMove(player, verticalPosition, map, bombSystem) &&
-        !_collidesWithAnotherPlayer(player, verticalPosition, players)) {
-      player.position = verticalPosition;
+      if (_tryMove(player, verticalPosition, map, bombSystem) &&
+          !_collidesWithAnotherPlayer(player, verticalPosition, players)) {
+        player.position = verticalPosition;
+      }
     }
   }
 
@@ -109,35 +113,29 @@ class PlayerSystem {
 
   bool _isBlocked(Offset position, List<List<TileType>> map) {
     final radius = playerRadius;
+
+    return _isSolidAt(position.dx - radius, position.dy - radius, map) ||
+        _isSolidAt(position.dx + radius, position.dy - radius, map) ||
+        _isSolidAt(position.dx - radius, position.dy + radius, map) ||
+        _isSolidAt(position.dx + radius, position.dy + radius, map);
+  }
+
+  static bool _isSolidAt(double x, double y, List<List<TileType>> map) {
     final tileSize = GameConstants.tileSize;
+    final column = (x / tileSize).floor();
+    final row = (y / tileSize).floor();
 
-    final points = [
-      Offset(position.dx - radius, position.dy - radius),
-      Offset(position.dx + radius, position.dy - radius),
-      Offset(position.dx - radius, position.dy + radius),
-      Offset(position.dx + radius, position.dy + radius),
-    ];
-
-    for (final point in points) {
-      final column = (point.dx / tileSize).floor();
-      final row = (point.dy / tileSize).floor();
-
-      if (row < 0 ||
-          row >= map.length ||
-          column < 0 ||
-          column >= map[row].length) {
-        return true;
-      }
-
-      final tile = map[row][column];
-
-      if (tile == TileType.indestructibleWall ||
-          tile == TileType.destructibleWall) {
-        return true;
-      }
+    if (row < 0 ||
+        row >= map.length ||
+        column < 0 ||
+        column >= map[row].length) {
+      return true;
     }
 
-    return false;
+    final tile = map[row][column];
+
+    return tile == TileType.indestructibleWall ||
+        tile == TileType.destructibleWall;
   }
 
 
