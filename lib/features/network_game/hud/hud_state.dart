@@ -67,26 +67,10 @@ final class HudState {
     const HudState({required this.elapsedSeconds, required this.players});
 
     factory HudState.from(GameView view, {required int localPlayerId, RoomState? room}) {
-        final bombsInPlay = <int, int>{};
-        for (final bomb in view.bombs) {
-            bombsInPlay.update(bomb.ownerId, (count) => count + 1, ifAbsent: () => 1);
-        }
         final players = [
-            for (final player in view.players)
-                HudPlayer(
-                    id: player.id,
-                    name: room?.playerAt(player.id)?.name,
-                    isLocal: player.id == localPlayerId,
-                    isAlive: player.isAlive,
-                    isOnline: room?.playerAt(player.id)?.connected ?? true,
-                    health: player.health,
-                    bombsLeft: (player.bombCapacity - (bombsInPlay[player.id] ?? 0)).clamp(0, player.bombCapacity),
-                    bombCapacity: player.bombCapacity,
-                    explosionRange: player.explosionRange,
-                    speedTenths: (player.speed * 10).round(),
-                ),
+            for (final player in view.players) _playerFrom(player, view, localPlayerId: localPlayerId, room: room),
         ]..sort((a, b) => a.id.compareTo(b.id));
-        return HudState(elapsedSeconds: (view.tick * GameConstants.fixedDeltaTime).floor(), players: players);
+        return HudState(elapsedSeconds: _elapsedSecondsOf(view), players: players);
     }
 
     static const empty = HudState(elapsedSeconds: 0, players: []);
@@ -94,6 +78,65 @@ final class HudState {
     final int elapsedSeconds;
     final List<HudPlayer> players;
 
+    bool matches(GameView view, {required int localPlayerId, RoomState? room}) {
+        if (elapsedSeconds != _elapsedSecondsOf(view) || players.length != view.players.length) {
+            return false;
+        }
+        for (final player in view.players) {
+            final shown = _shownPlayer(player.id);
+            if (shown == null ||
+                shown.name != room?.playerAt(player.id)?.name ||
+                shown.isLocal != (player.id == localPlayerId) ||
+                shown.isAlive != player.isAlive ||
+                shown.isOnline != (room?.playerAt(player.id)?.connected ?? true) ||
+                shown.health != player.health ||
+                shown.bombsLeft != _bombsLeft(player, view) ||
+                shown.bombCapacity != player.bombCapacity ||
+                shown.explosionRange != player.explosionRange ||
+                shown.speedTenths != _speedTenths(player)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    HudPlayer? _shownPlayer(int id) {
+        for (final player in players) {
+            if (player.id == id) {
+                return player;
+            }
+        }
+        return null;
+    }
+
+    static HudPlayer _playerFrom(PlayerView player, GameView view, {required int localPlayerId, RoomState? room}) {
+        return HudPlayer(
+            id: player.id,
+            name: room?.playerAt(player.id)?.name,
+            isLocal: player.id == localPlayerId,
+            isAlive: player.isAlive,
+            isOnline: room?.playerAt(player.id)?.connected ?? true,
+            health: player.health,
+            bombsLeft: _bombsLeft(player, view),
+            bombCapacity: player.bombCapacity,
+            explosionRange: player.explosionRange,
+            speedTenths: _speedTenths(player),
+        );
+    }
+
+    static int _elapsedSecondsOf(GameView view) => (view.tick * GameConstants.fixedDeltaTime).floor();
+
+    static int _speedTenths(PlayerView player) => (player.speed * 10).round();
+
+    static int _bombsLeft(PlayerView player, GameView view) {
+        var inPlay = 0;
+        for (final bomb in view.bombs) {
+            if (bomb.ownerId == player.id) {
+                inPlay++;
+            }
+        }
+        return (player.bombCapacity - inPlay).clamp(0, player.bombCapacity);
+    }
     @override
     bool operator ==(Object other) {
         return other is HudState && other.elapsedSeconds == elapsedSeconds && listEquals(other.players, players);

@@ -115,6 +115,61 @@ void main() {
         });
     });
 
+    group('HudState.matches', () {
+        test('matches the view it was built from', () {
+            final simulation = simulationWith([0, 2]);
+            final room = roomWith();
+
+            final hud = HudState.from(simulation.view, localPlayerId: 0, room: room);
+
+            expect(hud.matches(simulation.view, localPlayerId: 0, room: room), isTrue);
+        });
+
+        test('no longer matches once a bomb is placed', () {
+            final simulation = simulationWith([0, 1]);
+            final hud = HudState.from(simulation.view, localPlayerId: 0);
+
+            simulation.apply(0, const PlaceBombCommand());
+            simulation.step(GameConstants.fixedDeltaTime);
+
+            expect(hud.matches(simulation.view, localPlayerId: 0), isFalse);
+        });
+
+        test('no longer matches when a player goes offline', () {
+            final simulation = simulationWith([0, 2]);
+            final hud = HudState.from(simulation.view, localPlayerId: 0, room: roomWith());
+
+            expect(hud.matches(simulation.view, localPlayerId: 0, room: roomWith(bobConnected: false)), isFalse);
+        });
+
+        test('always agrees with building a new state, during a whole game', () {
+            final simulation = simulationWith([0, 2]);
+            final room = roomWith();
+            var hud = HudState.from(simulation.view, localPlayerId: 0, room: room);
+            var rebuilds = 0;
+            const dt = GameConstants.fixedDeltaTime;
+
+            simulation.apply(0, const MoveCommand(Direction.down));
+            for (var step = 0; step < 60 * 6; step++) {
+                if (step == 30) {
+                    simulation.apply(0, const PlaceBombCommand());
+                }
+                if (step == 60) {
+                    simulation.apply(0, const MoveCommand(Direction.up));
+                }
+                simulation.step(dt);
+                final fresh = HudState.from(simulation.view, localPlayerId: 0, room: room);
+                expect(hud.matches(simulation.view, localPlayerId: 0, room: room), fresh == hud, reason: 'step $step');
+                if (fresh != hud) {
+                    hud = fresh;
+                    rebuilds++;
+                }
+            }
+
+            expect(rebuilds, lessThan(20));
+        });
+    });
+
     group('formatElapsed', () {
         test('writes minutes and seconds on two digits', () {
             expect(formatElapsed(0), '00:00');

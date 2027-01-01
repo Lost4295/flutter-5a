@@ -163,11 +163,10 @@ final class _NetworkGameScreenState extends ConsumerState<NetworkGameScreen> wit
                 dt: min(delta, maxFrameTime),
             );
             _sounds.onFrame(_session.view);
-            _hud.value = HudState.from(
-                _session.view,
-                localPlayerId: _session.localPlayerId,
-                room: ref.read(lobbyProvider).room,
-            );
+            final room = ref.read(lobbyProvider).room;
+            if (!_hud.value.matches(_session.view, localPlayerId: _session.localPlayerId, room: room)) {
+                _hud.value = HudState.from(_session.view, localPlayerId: _session.localPlayerId, room: room);
+            }
         }
         final rate = _frameRate.addFrame(elapsed);
         if (rate != null) {
