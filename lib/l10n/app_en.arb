@@ -107,5 +107,9 @@
     "rangeTooltip": "Blast range",
     "speedTooltip": "Speed (tiles per second)",
     "healthTooltip": "Lives",
-    "elapsedTooltip": "Game time"
+    "elapsedTooltip": "Game time",
+    "pause": "Pause",
+    "resume": "Resume",
+    "gamePaused": "Game paused",
+    "hostWillResume": "The host will resume the game"
 }

@@ -223,4 +223,19 @@ void main() {
             expect(decodeSnapshot(data)!.view.tileAt(1, 1), TileType.empty);
         });
     });
+
+    group('pause', () {
+        test('says when the game is paused', () {
+            final json = jsonDecode(encodeSnapshot(runningGame().view, const [], paused: true)) as Map<String, Object?>;
+
+            expect(decodeSnapshot(json)!.paused, isTrue);
+        });
+
+        test('leaves the pause out of a running game', () {
+            final json = jsonDecode(encodeSnapshot(runningGame().view, const [])) as Map<String, Object?>;
+
+            expect(json.containsKey('pause'), isFalse);
+            expect(decodeSnapshot(json)!.paused, isFalse);
+        });
+    });
 }

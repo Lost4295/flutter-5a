@@ -20,6 +20,7 @@ Map<String, Object?> snapshot(
     List<List<Object?>> events = const [],
     bool over = false,
     int? winner,
+    bool paused = false,
 }) {
     return {
         't': 'snapshot',
@@ -35,6 +36,7 @@ Map<String, Object?> snapshot(
         'e': events,
         'over': over,
         'winner': winner,
+        if (paused) 'pause': true,
     };
 }
 
@@ -293,6 +295,62 @@ void main() {
                 h.async.flushMicrotasks();
 
                 expect(h.inputs.single['cmd'], {'k': 'move', 'd': 'left'});
+            });
+        });
+    });
+
+    group('pause', () {
+        test('knows the host paused the game', () {
+            withGuest((h) {
+                h.feed([3, 6], (tick) => snapshot(tick));
+                expect(h.session.isPaused, isFalse);
+
+                h.receive(snapshot(9, paused: true));
+
+                expect(h.session.isPaused, isTrue);
+                expect(h.session.canPause, isFalse);
+            });
+        });
+
+        test('freezes the game while it is paused', () {
+            withGuest((h) {
+                h.feed([3, 6, 9, 12], (tick) => snapshot(tick, hostX: tick / 10));
+                h.receive(snapshot(15, hostX: 1.5, paused: true));
+                final time = h.session.playbackTime;
+
+                for (var i = 0; i < 30; i++) {
+                    h.advance(dt);
+                }
+
+                expect(h.session.playbackTime, time);
+            });
+        });
+
+        test('does not take a long pause for a silent host', () {
+            withGuest((h) {
+                h.feed([3, 6], (tick) => snapshot(tick));
+                for (var beat = 0; beat < 12; beat++) {
+                    h.receive(snapshot(9, paused: true));
+                    for (var frame = 0; frame < 15; frame++) {
+                        h.advance(dt);
+                    }
+                }
+
+                expect(h.session.isWaiting, isFalse);
+                expect(h.session.isPaused, isTrue);
+            });
+        });
+
+        test('plays again once the host resumes', () {
+            withGuest((h) {
+                h.feed([3, 6, 9], (tick) => snapshot(tick, hostX: tick / 10));
+                h.receive(snapshot(12, hostX: 1.2, paused: true));
+                final time = h.session.playbackTime;
+
+                h.feed([15, 18, 21], (tick) => snapshot(tick, hostX: tick / 10));
+
+                expect(h.session.isPaused, isFalse);
+                expect(h.session.playbackTime, greaterThan(time));
             });
         });
     });

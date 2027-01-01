@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:bomberman_multiplayer/core/constants/game_constants.dart';
@@ -15,7 +16,7 @@ import '../connection/fake_transport.dart';
 const dt = GameConstants.fixedDeltaTime;
 
 final class HostHarness {
-    HostHarness(this.async) {
+    HostHarness(this.async, {bool loading = false}) : loading = loading ? Completer<GameSimulation>() : null {
         connection = ServerConnection(
             url: Uri.parse('ws://test'),
             hello: () => const Hello(clientId: 'host', name: 'Host'),
@@ -36,11 +37,15 @@ final class HostHarness {
             ),
             crateDensity: 0,
         );
-        session = HostSession(connection: connection, simulation: simulation, localPlayerId: 0);
+        final loading = this.loading;
+        session = loading == null
+            ? HostSession(connection: connection, simulation: simulation, localPlayerId: 0)
+            : HostSession.loading(connection: connection, simulation: loading.future, localPlayerId: 0);
         session.events.listen(localEvents.add);
     }
 
     final FakeAsync async;
+    final Completer<GameSimulation>? loading;
     final transports = FakeTransportFactory();
     late final ServerConnection connection;
     late final FakeGameSimulation simulation;
@@ -99,9 +104,9 @@ final class HostHarness {
     }
 }
 
-void withHost(void Function(HostHarness harness) body) {
+void withHost(void Function(HostHarness harness) body, {bool loading = false}) {
     fakeAsync((async) {
-        final harness = HostHarness(async);
+        final harness = HostHarness(async, loading: loading);
         body(harness);
         harness.session.dispose();
         harness.connection.close();
@@ -304,6 +309,164 @@ void main() {
                 expect(h.transport.sent, hasLength(sent));
                 expect(h.session.view.tick, tick);
             });
+        });
+    });
+
+    group('pause', () {
+        test('sends a paused snapshot at once', () {
+            withHost((h) {
+                h.advanceSteps(6);
+                final before = h.snapshots.length;
+
+                h.session.setPaused(true);
+
+                expect(h.session.isPaused, isTrue);
+                expect(h.snapshots, hasLength(before + 1));
+                expect(h.snapshots.last['pause'], isTrue);
+            });
+        });
+
+        test('stops the game while it is paused', () {
+            withHost((h) {
+                h.advanceSteps(6);
+                h.session.setPaused(true);
+                final tick = h.simulation.view.tick;
+
+                h.advanceSteps(120);
+
+                expect(h.simulation.view.tick, tick);
+            });
+        });
+
+        test('keeps telling the guests the game is paused, four times a second', () {
+            withHost((h) {
+                h.session.setPaused(true);
+                final before = h.snapshots.length;
+
+                h.advanceSteps(60);
+
+                expect(h.snapshots.length - before, 4);
+                expect(h.snapshots.skip(before).every((snapshot) => snapshot['pause'] == true), isTrue);
+                expect(h.snapshots.skip(before).map((snapshot) => snapshot['tick']).toSet(), hasLength(1));
+            });
+        });
+
+        test('ignores the bombs placed during the pause', () {
+            withHost((h) {
+                h.session.setPaused(true);
+                h.session.sendCommand(const PlaceBombCommand());
+                h.receive({'t': 'input', 'slot': 1, 'seq': 1, 'cmd': {'k': 'bomb'}});
+
+                h.session.setPaused(false);
+                h.advanceSteps(3);
+
+                expect(h.simulation.view.bombs, isEmpty);
+            });
+        });
+
+        test('keeps the direction held during the pause', () {
+            withHost((h) {
+                h.session.setPaused(true);
+                h.session.sendCommand(const MoveCommand(Direction.down));
+                final start = h.simulation.view.players.first.position;
+
+                h.session.setPaused(false);
+                h.advanceSteps(30);
+
+                expect(h.simulation.view.players.first.position.dy, greaterThan(start.dy));
+            });
+        });
+
+        test('plays again and drops the pause from the snapshots once resumed', () {
+            withHost((h) {
+                h.session.setPaused(true);
+                final tick = h.simulation.view.tick;
+
+                h.session.setPaused(false);
+                h.advanceSteps(3);
+
+                expect(h.session.isPaused, isFalse);
+                expect(h.simulation.view.tick, tick + 3);
+                expect(h.snapshots.last.containsKey('pause'), isFalse);
+            });
+        });
+
+        test('cannot pause a game that is still loading', () {
+            withHost((h) {
+                expect(h.session.canPause, isFalse);
+
+                h.session.setPaused(true);
+
+                expect(h.session.isPaused, isFalse);
+            }, loading: true);
+        });
+    });
+
+    group('while the simulation loads', () {
+        void finishLoading(HostHarness h) {
+            h.loading!.complete(h.simulation);
+            h.async.flushMicrotasks();
+        }
+
+        test('is not ready and does not play', () {
+            withHost((h) {
+                expect(h.session.isReady, isFalse);
+                expect(() => h.session.view, throwsStateError);
+
+                h.advanceSteps(30);
+
+                expect(h.snapshots, isEmpty);
+                expect(h.simulation.view.tick, 0);
+            }, loading: true);
+        });
+
+        test('starts as soon as the simulation is ready', () {
+            withHost((h) {
+                finishLoading(h);
+
+                h.advanceSteps(3);
+
+                expect(h.session.isReady, isTrue);
+                expect(h.session.view, same(h.simulation.view));
+                expect(h.snapshots, hasLength(1));
+            }, loading: true);
+        });
+
+        test('keeps the commands sent meanwhile', () {
+            withHost((h) {
+                h.session.sendCommand(const MoveCommand(Direction.down));
+                h.receive({'t': 'input', 'slot': 1, 'seq': 1, 'cmd': {'k': 'move', 'd': 'down'}});
+                final start = [for (final player in h.simulation.view.players) player.position];
+
+                finishLoading(h);
+                h.advanceSteps(30);
+
+                final now = [for (final player in h.simulation.view.players) player.position];
+                expect(now[0].dy, greaterThan(start[0].dy));
+                expect(now[1].dy, greaterThan(start[1].dy));
+            }, loading: true);
+        });
+
+        test('stops a player who left while it was loading', () {
+            withHost((h) {
+                h.receive({'t': 'input', 'slot': 1, 'seq': 1, 'cmd': {'k': 'move', 'd': 'down'}});
+                h.receive(h.room(players: [player(0), player(1, connected: false)]));
+
+                finishLoading(h);
+                final start = h.simulation.view.players.last.position;
+                h.advanceSteps(30);
+
+                expect(h.simulation.view.players.last.position, start);
+            }, loading: true);
+        });
+
+        test('ignores a simulation that arrives after it was closed', () {
+            withHost((h) {
+                h.session.dispose();
+                finishLoading(h);
+
+                expect(h.session.isReady, isFalse);
+            }, loading: true);
         });
     });
 

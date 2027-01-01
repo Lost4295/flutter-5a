@@ -49,6 +49,7 @@ final class GuestSession implements GameSession {
     InterpolatedView? _view;
     double _playbackTime = 0;
     double _sinceLastSnapshot = 0;
+    bool _paused = false;
     int _sequence = 0;
     MoveCommand? _lastMove;
     bool _disposed = false;
@@ -82,6 +83,15 @@ final class GuestSession implements GameSession {
     bool get isWaiting => !isOver && _sinceLastSnapshot > stallThreshold;
 
     @override
+    bool get isPaused => _paused && !isOver;
+
+    @override
+    bool get canPause => false;
+
+    @override
+    void setPaused(bool paused) {}
+
+    @override
     void sendCommand(PlayerCommand command) {
         if (_disposed) {
             return;
@@ -99,7 +109,7 @@ final class GuestSession implements GameSession {
     @override
     void advance(double elapsedSeconds) {
         _sinceLastSnapshot += elapsedSeconds;
-        if (_buffer.isEmpty) {
+        if (_buffer.isEmpty || _paused) {
             return;
         }
         final target = _buffer.last.time - interpolationDelay;
@@ -142,10 +152,11 @@ final class GuestSession implements GameSession {
         if (decoded == null) {
             return;
         }
+        _paused = decoded.paused;
+        _sinceLastSnapshot = 0;
         if (_buffer.isNotEmpty && decoded.view.tick <= _buffer.last.view.tick) {
             return;
         }
-        _sinceLastSnapshot = 0;
         _buffer.add(_BufferedSnapshot(decoded.view, decoded.events, decoded.view.tick * stepDuration));
         if (_view == null) {
             _playbackTime = _buffer.last.time - interpolationDelay;

@@ -4,6 +4,7 @@ import 'dart:ui' show Offset;
 import '../core/constants/game_constants.dart';
 import 'contracts/game_simulation.dart';
 import 'game_state.dart';
+import 'map_generator.dart';
 import 'models/bomb.dart';
 import 'models/bonus.dart';
 import 'models/player.dart';
@@ -23,7 +24,8 @@ final class EngineGameSimulation implements GameSimulation, GameView {
         GameSetup setup, {
         double crateDensity = defaultCrateDensity,
         double zoneStartTime = GameConstants.zoneStartTime,
-    }) : state = GameState.forMatch(setup, crateDensity: crateDensity),
+        TileMap? map,
+    }) : state = GameState.forMatch(setup, crateDensity: crateDensity, map: map),
          _random = Random(setup.seed) {
         _zone = ZoneSystem(state.map, startTime: zoneStartTime);
         for (final player in state.players) {
@@ -33,6 +35,11 @@ final class EngineGameSimulation implements GameSimulation, GameView {
     }
 
     static const double defaultCrateDensity = 0.6;
+
+    static Future<GameSimulation> load(GameSetup setup) async {
+        final map = await generateMatchMapInBackground((seed: setup.seed, crateDensity: defaultCrateDensity));
+        return EngineGameSimulation(setup, map: map);
+    }
 
     /// Bornes du délai entre deux bombes posées malgré soi, en secondes.
     static const double _minAutoBombDelay = 1;
@@ -49,6 +56,11 @@ final class EngineGameSimulation implements GameSimulation, GameView {
     final List<_EngineFallingBlock> _fallingBlocks = [];
     final List<GameEvent> _events = [];
     final List<GameEvent> _collected = [];
+    final List<int> _armedBombs = [];
+    final Map<int, _EngineBomb> _bombPool = {};
+    final Map<int, _EngineBonus> _bonusPool = {};
+    final Map<FallingBlock, _EngineFallingBlock> _fallingBlockPool = {};
+    final List<_EngineFlame> _flamePool = [];
     int _tick = 0;
     bool _isOver = false;
     int? _winnerId;
@@ -122,13 +134,16 @@ final class EngineGameSimulation implements GameSimulation, GameView {
             }
         }
         _zone.update(dt, state.map, state.players, state.bombSystem, state.bonusSystem);
-        final armedBombs = [for (final bomb in state.bombSystem.bombs) bomb.id];
+        _armedBombs.clear();
+        for (final bomb in state.bombSystem.bombs) {
+            _armedBombs.add(bomb.id);
+        }
 
         state.update(dt);
 
         _refreshViews();
-        for (final id in armedBombs) {
-            if (!_bombs.any((bomb) => bomb.id == id)) {
+        for (final id in _armedBombs) {
+            if (!_bombPool.containsKey(id)) {
                 _events.add(BombExploded(bombId: id));
             }
         }
@@ -157,14 +172,14 @@ final class EngineGameSimulation implements GameSimulation, GameView {
     static Offset _alignedWithCorridor(Player player, double dt) {
         final velocity = player.velocity;
         final speed = velocity.distance;
-        double pull(double position) {
-            final center = (_tileIndex(position) + 0.5) * _tileSize;
-            return ((center - position) / dt).clamp(-speed, speed);
-        }
-
         return velocity.dx != 0
-            ? Offset(velocity.dx, pull(player.position.dy))
-            : Offset(pull(player.position.dx), velocity.dy);
+            ? Offset(velocity.dx, _pullToCenter(player.position.dy, speed, dt))
+            : Offset(_pullToCenter(player.position.dx, speed, dt), velocity.dy);
+    }
+
+    static double _pullToCenter(double position, double speed, double dt) {
+        final center = (_tileIndex(position) + 0.5) * _tileSize;
+        return ((center - position) / dt).clamp(-speed, speed);
     }
 
     void _placeBombs(_EnginePlayer player, double dt) {
@@ -207,29 +222,60 @@ final class EngineGameSimulation implements GameSimulation, GameView {
     }
 
     void _refreshViews() {
-        _bombs
-            ..clear()
-            ..addAll(state.bombSystem.bombs.map(_EngineBomb.new));
-        _bonuses
-            ..clear()
-            ..addAll(state.bonusSystem.bonuses.map(_EngineBonus.new));
+        _bombs.clear();
+        for (final bomb in state.bombSystem.bombs) {
+            final view = _bombPool[bomb.id];
+            _bombs.add(view != null && identical(view._source, bomb) ? view : _bombPool[bomb.id] = _EngineBomb(bomb));
+        }
+        if (_bombPool.length > _bombs.length) {
+            _bombPool.removeWhere((_, view) => !_bombs.contains(view));
+        }
 
-        _fallingBlocks
-            ..clear()
-            ..addAll(_zone.falling.map(_EngineFallingBlock.new));
+        _bonuses.clear();
+        for (final bonus in state.bonusSystem.bonuses) {
+            final view = _bonusPool[bonus.id];
+            _bonuses.add(view != null && identical(view._source, bonus) ? view : _bonusPool[bonus.id] = _EngineBonus(bonus));
+        }
+        if (_bonusPool.length > _bonuses.length) {
+            _bonusPool.removeWhere((_, view) => !_bonuses.contains(view));
+        }
 
-        // Deux bombes peuvent enflammer la même case : une seule flamme suffit.
+        _fallingBlocks.clear();
+        for (final block in _zone.falling) {
+            _fallingBlocks.add(_fallingBlockPool[block] ??= _EngineFallingBlock(block));
+        }
+        if (_fallingBlockPool.length > _fallingBlocks.length) {
+            _fallingBlockPool.removeWhere((_, view) => !_fallingBlocks.contains(view));
+        }
+
         _flames.clear();
         for (final explosion in state.explosionSystem.explosions) {
             final row = _tileIndex(explosion.position.dy);
             final column = _tileIndex(explosion.position.dx);
-            final index = _flames.indexWhere((flame) => flame.row == row && flame.column == column);
-            if (index == -1) {
-                _flames.add(_EngineFlame(row, column, explosion.remainingTime));
-            } else {
-                _flames[index].remainingTime = max(_flames[index].remainingTime, explosion.remainingTime);
+            final existing = _flameAt(row, column);
+            if (existing != null) {
+                existing.remainingTime = max(existing.remainingTime, explosion.remainingTime);
+                continue;
+            }
+            if (_flames.length == _flamePool.length) {
+                _flamePool.add(_EngineFlame());
+            }
+            _flames.add(
+                _flamePool[_flames.length]
+                    ..row = row
+                    ..column = column
+                    ..remainingTime = explosion.remainingTime,
+            );
+        }
+    }
+
+    _EngineFlame? _flameAt(int row, int column) {
+        for (final flame in _flames) {
+            if (flame.row == row && flame.column == column) {
+                return flame;
             }
         }
+        return null;
     }
 
     void _reportDamage() {
@@ -250,12 +296,19 @@ final class EngineGameSimulation implements GameSimulation, GameView {
         if (_players.length < 2) {
             return;
         }
-        final alive = _players.where((player) => player.isAlive);
-        if (alive.length > 1) {
+        _EnginePlayer? survivor;
+        var alive = 0;
+        for (final player in _players) {
+            if (player.isAlive) {
+                alive++;
+                survivor = player;
+            }
+        }
+        if (alive > 1) {
             return;
         }
         _isOver = true;
-        _winnerId = alive.firstOrNull?.id;
+        _winnerId = survivor?.id;
         _events.add(MatchEnded(winnerId: _winnerId));
     }
 
@@ -306,11 +359,20 @@ final class _EnginePlayer implements PlayerView {
     @override
     Direction facing = Direction.down;
 
+    Offset? _sourcePosition;
+    Offset _position = Offset.zero;
+
     @override
     int get id => source.id;
 
     @override
-    Offset get position => source.position / _tileSize;
+    Offset get position {
+        if (!identical(source.position, _sourcePosition)) {
+            _sourcePosition = source.position;
+            _position = source.position / _tileSize;
+        }
+        return _position;
+    }
 
     @override
     bool get isAlive => source.isAlive;
@@ -347,6 +409,8 @@ final class _EngineBomb implements BombView {
     _EngineBomb(this._source);
 
     final Bomb _source;
+    Offset? _sourcePosition;
+    Offset _position = Offset.zero;
 
     @override
     int get id => _source.id;
@@ -355,23 +419,27 @@ final class _EngineBomb implements BombView {
     int get ownerId => _source.ownerId;
 
     @override
-    Offset get position => _source.position / _tileSize;
+    Offset get position {
+        if (!identical(_source.position, _sourcePosition)) {
+            _sourcePosition = _source.position;
+            _position = _source.position / _tileSize;
+        }
+        return _position;
+    }
 
     @override
     double get remainingTime => _source.remainingTime;
 }
 
 final class _EngineFlame implements FlameView {
-    _EngineFlame(this.row, this.column, this.remainingTime);
+    @override
+    int row = 0;
 
     @override
-    final int row;
+    int column = 0;
 
     @override
-    final int column;
-
-    @override
-    double remainingTime;
+    double remainingTime = 0;
 }
 
 final class _EngineFallingBlock implements FallingBlockView {

@@ -14,7 +14,7 @@ import 'e2e_client.dart';
 import 'server_process.dart';
 
 final List<Override> emptyMap = [
-    gameSimulationFactoryProvider.overrideWithValue((setup) => FakeGameSimulation(setup, crateDensity: 0)),
+    gameSimulationLoaderProvider.overrideWithValue(loadImmediately((setup) => FakeGameSimulation(setup, crateDensity: 0))),
 ];
 
 GameSession sessionOf(E2eClient client) => client.container.read(gameSessionProvider)!;
@@ -142,6 +142,56 @@ void main() {
                 timeout: const Duration(seconds: 5),
             );
             expect(host.lobby.isPlaying, isTrue);
+        });
+    });
+
+    group('Pause through the Node server', skip: missingServerReason(), () {
+        late ServerProcess server;
+
+        setUpAll(() async {
+            server = await ServerProcess.start(reconnectGrace: const Duration(seconds: 2));
+        });
+
+        tearDownAll(() async {
+            await server.stop();
+        });
+
+        test('the host pauses the game for everyone, then resumes it', () async {
+            final (host, guest) = await runningGame(server.url);
+            final hostSession = sessionOf(host);
+            final guestSession = sessionOf(guest);
+
+            hostSession.setPaused(true);
+
+            await waitUntil(() => guestSession.isPaused, 'guest told about the pause');
+            final pausedTick = hostSession.view.tick;
+            final guestTick = guestSession.view.tick;
+            await Future<void>.delayed(const Duration(milliseconds: 1500));
+            expect(hostSession.view.tick, pausedTick);
+            expect(guestSession.view.tick, guestTick);
+            expect(guestSession.isWaiting, isFalse);
+
+            hostSession.setPaused(false);
+
+            await waitUntil(() => !guestSession.isPaused, 'guest told about the resume');
+            await waitUntil(() => guestSession.view.tick > pausedTick + 10, 'game goes on for the guest');
+        });
+
+        test('a guest who comes back during a pause sees it at once', () async {
+            final (host, guest) = await runningGame(server.url);
+            sessionOf(host).setPaused(true);
+            await waitUntil(() => sessionOf(guest).isPaused, 'guest told about the pause');
+
+            guest.shutDown();
+            await waitUntil(() => !isOnline(host, 1), 'guest shown offline');
+            final restarted = clientWithSessions(server.url, name: 'Guest', clientId: guest.clientId);
+            await restarted.start();
+            await waitUntil(() => restarted.container.read(gameSessionProvider) != null, 'guest session again');
+            final session = sessionOf(restarted);
+            runEveryFrame(session);
+
+            await waitUntil(() => session.isPaused, 'restarted guest sees the pause');
+            expect(session.isReady, isTrue);
         });
     });
 }

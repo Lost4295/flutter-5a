@@ -358,4 +358,16 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get elapsedTooltip => 'Durée de la partie';
+
+  @override
+  String get pause => 'Pause';
+
+  @override
+  String get resume => 'Reprendre';
+
+  @override
+  String get gamePaused => 'Partie en pause';
+
+  @override
+  String get hostWillResume => 'L\'hôte va reprendre la partie';
 }

@@ -47,7 +47,7 @@ class ZoneSystem {
         _land(block, map, players, bombSystem, bonusSystem);
       }
     }
-    falling.removeWhere((block) => block.remainingTime <= 0);
+    falling.removeWhere(_hasLanded);
 
     while (_announced < _tiles.length &&
         _elapsed >= startTime + _announced * GameConstants.zoneBlockInterval) {
@@ -55,6 +55,8 @@ class ZoneSystem {
       falling.add(FallingBlock(row, column, GameConstants.zoneWarningTime));
     }
   }
+
+  static bool _hasLanded(FallingBlock block) => block.remainingTime <= 0;
 
   void _land(
     FallingBlock block,

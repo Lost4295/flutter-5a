@@ -15,21 +15,24 @@ class BombSystem {
   bool placeBomb(Player player) {
     if (!player.isAlive) return false;
 
-    final playerBombs = bombs.where(
-      (bomb) => bomb.ownerId == player.id && !bomb.hasExploded,
-    );
+    var playerBombs = 0;
+    for (final bomb in bombs) {
+      if (bomb.ownerId == player.id && !bomb.hasExploded) {
+        playerBombs++;
+      }
+    }
 
-    if (playerBombs.length >= player.bombCapacity) {
+    if (playerBombs >= player.bombCapacity) {
       return false;
     }
 
     final position = _snapToTileCenter(player.position);
 
-    final alreadyExists = bombs.any(
-      (bomb) => !bomb.hasExploded && bomb.position == position,
-    );
-
-    if (alreadyExists) return false;
+    for (final bomb in bombs) {
+      if (!bomb.hasExploded && bomb.position == position) {
+        return false;
+      }
+    }
 
     bombs.add(
       Bomb(
@@ -106,16 +109,13 @@ class BombSystem {
     }
 
     // Une bombe ne peut pas traverser une autre bombe.
-    final anotherBomb = bombs.any(
-      (other) =>
-          other.id != bomb.id &&
+    for (final other in bombs) {
+      if (other.id != bomb.id &&
           !other.hasExploded &&
-          (other.position - newPosition).distance < tileSize,
-    );
-
-    if (anotherBomb) {
-      _stopBomb(bomb);
-      return;
+          (other.position - newPosition).distance < tileSize) {
+        _stopBomb(bomb);
+        return;
+      }
     }
 
     bomb.position = newPosition;
@@ -137,6 +137,8 @@ class BombSystem {
   }
 
   void removeExplodedBombs() {
-    bombs.removeWhere((bomb) => bomb.hasExploded);
+    bombs.removeWhere(_hasExploded);
   }
+
+  static bool _hasExploded(Bomb bomb) => bomb.hasExploded;
 }

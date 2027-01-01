@@ -4,6 +4,8 @@ import 'package:bomberman_multiplayer/core/constants/game_constants.dart';
 import 'package:bomberman_multiplayer/game_engine/contracts/game_simulation.dart';
 import 'package:bomberman_multiplayer/game_engine/engine_game_simulation.dart';
 import 'package:bomberman_multiplayer/game_engine/game_simulation_provider.dart';
+import 'package:bomberman_multiplayer/game_engine/map_generator.dart';
+import 'package:bomberman_multiplayer/game_engine/models/bomb.dart';
 import 'package:bomberman_multiplayer/game_engine/models/bonus.dart';
 import 'package:bomberman_multiplayer/game_engine/models/player.dart';
 import 'package:bomberman_multiplayer/game_engine/models/tile_type.dart';
@@ -45,13 +47,29 @@ void dropBonus(EngineGameSimulation game, BonusType type, {required int row, req
 }
 
 void main() {
-    test('is the engine used by online games', () {
+    test('is the engine used by online games', () async {
         final container = ProviderContainer();
         addTearDown(container.dispose);
 
-        final factory = container.read(gameSimulationFactoryProvider);
+        final load = container.read(gameSimulationLoaderProvider);
 
-        expect(factory(const GameSetup(seed: 1, players: [])), isA<EngineGameSimulation>());
+        expect(await load(const GameSetup(seed: 1, players: [])), isA<EngineGameSimulation>());
+    });
+
+    test('loads the same game as the one built directly, with the map made in the background', () async {
+        const setup = GameSetup(seed: 9, players: [PlayerSlot(playerId: 0, spawnIndex: 0)]);
+
+        final loaded = await EngineGameSimulation.load(setup) as EngineGameSimulation;
+
+        expect(gridOf(loaded), gridOf(EngineGameSimulation(setup)));
+    });
+
+    test('uses the map it is given', () {
+        final map = generateMatchMap((seed: 3, crateDensity: 0));
+
+        final game = EngineGameSimulation(const GameSetup(seed: 99, players: []), map: map);
+
+        expect(game.state.map, same(map));
     });
 
     group('start', () {
@@ -368,6 +386,72 @@ void main() {
             game.apply(0, const MoveCommand(Direction.right));
 
             expect(run(game, 17).whereType<BombPlaced>(), isNotEmpty);
+        });
+    });
+
+    group('reuses its objects from one step to the next', () {
+        test('keeps the same view for a bomb while it is on the board', () {
+            final game = newGame();
+            game.apply(0, const PlaceBombCommand());
+            game.step(dt);
+            final bomb = game.bombs.single;
+
+            run(game, 1);
+
+            expect(game.bombs.single, same(bomb));
+        });
+
+        test('keeps the same position while a player stands still', () {
+            final game = newGame();
+            final player = game.players.first;
+            final position = player.position;
+
+            run(game, 0.5);
+
+            expect(player.position, same(position));
+        });
+
+        test('gives a new position once the player moves', () {
+            final game = newGame();
+            final player = game.players.first;
+            final position = player.position;
+
+            game.apply(0, const MoveCommand(Direction.down));
+            run(game, 0.2);
+
+            expect(player.position, isNot(position));
+        });
+
+        test('reuses the flame objects of a previous explosion', () {
+            final game = newGame();
+            void explodeInTheMiddle(int id) {
+                const tile = GameConstants.tileSize;
+                game.state.bombSystem.bombs.add(
+                    Bomb(id: id, ownerId: 1, position: const Offset(5.5 * tile, 5.5 * tile), explosionRange: 1, remainingTime: dt / 2),
+                );
+                game.step(dt);
+            }
+
+            explodeInTheMiddle(50);
+            final first = [...game.flames];
+            run(game, 3);
+            expect(game.flames, isEmpty);
+            explodeInTheMiddle(51);
+
+            expect(first, hasLength(5));
+            expect(game.flames, hasLength(5));
+            expect(game.flames.every((flame) => first.any((old) => identical(old, flame))), isTrue);
+        });
+
+        test('forgets the bombs that exploded', () {
+            final game = newGame();
+            game.apply(0, const PlaceBombCommand());
+            game.apply(0, const MoveCommand(Direction.down));
+
+            final events = run(game, GameConstants.bombExplosionDelay + 0.1);
+
+            expect(game.bombs, isEmpty);
+            expect(events.whereType<BombExploded>(), hasLength(1));
         });
     });
 }
