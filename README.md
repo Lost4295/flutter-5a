@@ -310,7 +310,7 @@ La manette permet aussi de naviguer dans les menus et de saisir du texte avec un
 - **Un seul appel pour les sprites** : atlas généré au chargement et `drawRawAtlas`. Le décor est enregistré dans une `Picture`, refaite seulement quand la grille change.
 - **Collisions sur grille** : boîte englobante contre les murs, distance entre cercles entre joueurs, explosions case par case. Un moteur physique comme Forge2D n'apporterait rien ici.
 - **Hôte autoritaire** : les règles restent en Dart et le serveur reste simple. En contrepartie, la partie est en pause si l'hôte se déconnecte.
-- **Pas d'isolate** : la grille est petite et aucun calcul lourd (IA, recherche de chemin) n'est exécuté.
+- **Isolate pour la génération procédurale** : la carte de chaque partie est générée hors du thread principal (`compute`, donc `Isolate.run` sur mobile et ordinateur ; sur le Web, qui n'a pas d'isolates, le calcul reste sur le thread principal). L'hôte attend la carte avant de lancer la simulation et garde les commandes reçues entre-temps. Sur une grille de 13 × 15, la génération prend environ 10 µs alors qu'un aller-retour vers un isolate coûte environ 0,3 ms : le gain est nul aujourd'hui, mais le mécanisme est en place pour des calculs plus lourds (cartes plus grandes, IA, recherche de chemin).
 - **Classes scellées** pour les messages, les commandes, les événements et l'état de la connexion.
 
 ## Tests et qualité
