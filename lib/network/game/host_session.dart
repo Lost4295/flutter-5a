@@ -14,19 +14,30 @@ const int defaultStepsPerSnapshot = 3;
 final class HostSession implements GameSession {
     HostSession({
         required this.connection,
-        required this.simulation,
+        required GameSimulation simulation,
         required this.localPlayerId,
         this.stepsPerSnapshot = defaultStepsPerSnapshot,
         this.stepDuration = GameConstants.fixedDeltaTime,
     }) {
         _subscription = connection.messages.listen(_onMessage);
+        _start(simulation);
+    }
+
+    HostSession.loading({
+        required this.connection,
+        required Future<GameSimulation> simulation,
+        required this.localPlayerId,
+        this.stepsPerSnapshot = defaultStepsPerSnapshot,
+        this.stepDuration = GameConstants.fixedDeltaTime,
+    }) {
+        _subscription = connection.messages.listen(_onMessage);
+        unawaited(simulation.then(_start));
     }
 
     @override
     final int localPlayerId;
 
     final ServerConnection connection;
-    final GameSimulation simulation;
     final int stepsPerSnapshot;
     final double stepDuration;
 
@@ -35,19 +46,24 @@ final class HostSession implements GameSession {
     final Set<int> _stoppedPlayers = {};
     late final StreamSubscription<ServerMessage> _subscription;
     late final FixedStepClock _clock = FixedStepClock(stepDuration: stepDuration, maxFrameTime: maxFrameTime);
-    late final StepInterpolatedView _renderView = StepInterpolatedView(simulation.view);
+    final List<(int, PlayerCommand)> _commandsWhileLoading = [];
+    GameSimulation? _simulation;
+    StepInterpolatedView? _renderView;
+    RoomState? _room;
     int _stepsSinceSnapshot = 0;
     bool _finished = false;
     bool _disposed = false;
 
+    GameSimulation get simulation => _simulation ?? (throw StateError('The simulation is still loading'));
+
     @override
-    bool get isReady => true;
+    bool get isReady => _simulation != null;
 
     @override
     GameView get view => simulation.view;
 
     /// Même partie que [view], avec des positions lissées entre deux pas.
-    GameView get renderView => _renderView;
+    GameView get renderView => _renderView ?? view;
 
     @override
     bool get isHost => true;
@@ -64,22 +80,23 @@ final class HostSession implements GameSession {
     @override
     void sendCommand(PlayerCommand command) {
         if (!_finished && !_disposed) {
-            simulation.apply(localPlayerId, command);
+            _apply(localPlayerId, command);
         }
     }
 
     @override
     void advance(double elapsedSeconds) {
-        if (_finished || _disposed || !connection.isConnected) {
+        final renderView = _renderView;
+        if (renderView == null || _finished || _disposed || !connection.isConnected) {
             return;
         }
         _clock.add(elapsedSeconds);
 
         while (!_finished && _clock.consumeStep()) {
-            _renderView.capture();
+            renderView.capture();
             _step();
         }
-        _renderView.update(_finished ? 1 : _clock.alpha);
+        renderView.update(_finished ? 1 : _clock.alpha);
     }
 
     @override
@@ -90,6 +107,31 @@ final class HostSession implements GameSession {
         _disposed = true;
         await _subscription.cancel();
         await _eventController.close();
+    }
+
+    void _start(GameSimulation simulation) {
+        if (_disposed) {
+            return;
+        }
+        _simulation = simulation;
+        _renderView = StepInterpolatedView(simulation.view);
+        for (final (playerId, command) in _commandsWhileLoading) {
+            simulation.apply(playerId, command);
+        }
+        _commandsWhileLoading.clear();
+        final room = _room;
+        if (room != null) {
+            _stopAbsentPlayers(room);
+        }
+    }
+
+    void _apply(int playerId, PlayerCommand command) {
+        final simulation = _simulation;
+        if (simulation == null) {
+            _commandsWhileLoading.add((playerId, command));
+        } else {
+            simulation.apply(playerId, command);
+        }
     }
 
     void _step() {
@@ -123,9 +165,12 @@ final class HostSession implements GameSession {
         switch (message) {
             case RemoteInput(:final slot, :final command) when !_finished:
                 _stoppedPlayers.remove(slot);
-                simulation.apply(slot, command);
+                _apply(slot, command);
             case RoomUpdate(:final room):
-                _stopAbsentPlayers(room);
+                _room = room;
+                if (isReady) {
+                    _stopAbsentPlayers(room);
+                }
             case Welcome(room: RoomState(status: RoomStatus.playing)) when _finished:
                 connection.send(EndGame(simulation.view.winnerId));
             default:
